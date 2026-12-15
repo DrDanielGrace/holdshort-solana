@@ -413,6 +413,7 @@ function staticEntry(target) {
 function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   if (rel === '/' || rel === '') rel = '/index.html';
+  if (rel === '/favicon.ico') rel = '/icon.svg';
   const target = path.normalize(path.join(PUBLIC, rel));
   if (!target.startsWith(PUBLIC + path.sep)) { res.writeHead(403); res.end('forbidden'); return; }
   const entry = staticEntry(target);
