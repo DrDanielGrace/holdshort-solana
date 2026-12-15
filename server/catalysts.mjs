@@ -160,21 +160,21 @@ async function load() {
 export function catalystAssessment(catalysts, symbol) {
   const hits = [];
   for (const l of catalysts.launches.items) {
-    if (l.tickers.includes(symbol)) hits.push({ kind: l.kind, summary: `${l.name} — ${l.status || 'scheduled'} (NET ${l.net || 'TBD'})` });
+    if (l.tickers.includes(symbol)) hits.push({ kind: l.kind, summary: `${l.name}, ${l.status || 'scheduled'} (NET ${l.net || 'TBD'})` });
   }
   for (const f of catalysts.faa.items) {
-    if (f.tickers.includes(symbol)) hits.push({ kind: f.kind, summary: `${f.airport} ${f.kind.replace('_', ' ')}${f.reason ? ` — ${f.reason}` : ''}` });
+    if (f.tickers.includes(symbol)) hits.push({ kind: f.kind, summary: `${f.airport} ${f.kind.replace('_', ' ')}${f.reason ? `, ${f.reason}` : ''}` });
   }
   if (!hits.length) {
     return {
       verdict: 'insufficient_evidence',
-      note: 'Insufficient evidence — schedule/weather alone does not confirm a price move.',
+      note: 'Insufficient evidence, schedule/weather alone does not confirm a price move.',
       hits: []
     };
   }
   return {
     verdict: 'operational_event_observed',
-    note: 'Verified operational events exist — but correlation is not causation; no price direction is implied.',
+    note: 'Verified operational events exist, but correlation is not causation; no price direction is implied.',
     hits
   };
 }

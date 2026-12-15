@@ -113,12 +113,12 @@ async function buildMarkets() {
         const dev = Math.abs((v.priceUsd - a.reference.priceUsd) / a.reference.priceUsd) * 10_000;
         if (dev > 250) {
           alerts.push({ kind: 'depeg', severity: 'critical',
-            msg: `${v.symbol || a.symbol} (${v.issuer}) trading $${v.priceUsd.toFixed(2)} vs reference $${a.reference.priceUsd.toFixed(2)} — ${dev.toFixed(0)} bps depeg` });
+            msg: `${v.symbol || a.symbol} (${v.issuer}) trading $${v.priceUsd.toFixed(2)} vs reference $${a.reference.priceUsd.toFixed(2)}, ${dev.toFixed(0)} bps depeg` });
         }
       }
       if (v.volume24hUsd != null && v.volume24hUsd < RULES.MIN_POOL_VOLUME_24H && v.priceUsd != null) {
         alerts.push({ kind: 'dead_pool', severity: 'warn',
-          msg: `${v.symbol || a.symbol} (${v.issuer}) 24h volume $${v.volume24hUsd.toFixed(0)} — dead pool` });
+          msg: `${v.symbol || a.symbol} (${v.issuer}) 24h volume $${v.volume24hUsd.toFixed(0)}, dead pool` });
       }
     }
   }

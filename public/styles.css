@@ -1,4 +1,4 @@
-/* HoldShort-SOL — Midnight Flight Deck design system */
+/* HoldShort-SOL, Midnight Flight Deck design system */
 :root{
   --bg:#060A12; --panel:#0D1524; --panel2:#0A111D; --edge:#16233C; --edge2:#1D2F4F;
   --emerald:#10B981; --amber:#F59E0B; --crimson:#EF4444; --cyan:#38BDF8;
@@ -59,8 +59,8 @@ header{
 .preset.safe:hover{background:rgba(16,185,129,.16)}
 
 /* ---------- 3-col workspace ---------- */
-.workspace{display:grid;grid-template-columns:250px 1fr 370px;gap:14px;padding:14px 20px;
-  max-width:1700px;margin:0 auto;align-items:start}
+.workspace{display:grid;grid-template-columns:240px 1fr 380px;gap:14px;padding:14px 20px;
+  max-width:1700px;margin:0 auto;align-items:stretch}
 @media(max-width:1240px){.workspace{grid-template-columns:220px 1fr 340px}}
 @media(max-width:1020px){.workspace{grid-template-columns:1fr}.rail{order:2}}
 
@@ -97,8 +97,13 @@ header{
   font-family:var(--mono);font-size:12px;background:#04070E;border-radius:8px;text-align:center;padding:20px}
 .vol-badge{padding:2px 8px;border-radius:4px;border:1px solid rgba(56,189,248,.4);color:var(--cyan);font-size:9.5px}
 
+/* full-width issuers strip */
+.issuers-strip{padding:0 20px 14px;max-width:1700px;margin:0 auto}
+.issuers-strip .card{height:100%}
+@media(max-width:1020px){.issuers-strip{padding:0 10px 12px}}
+
 /* issuer matrix */
-.issuer-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:12px}
+.issuer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:12px}
 .issuer-card{background:#081020;border:1px solid var(--edge);border-radius:8px;padding:12px;cursor:pointer;
   transition:border-color .15s}
 .issuer-card:hover{border-color:var(--cyan)}
@@ -154,7 +159,7 @@ header{
 .exec-btn.ghost:hover{border-color:var(--cyan);color:var(--cyan)}
 
 /* ---------- bottom deck ---------- */
-.deck{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;padding:0 20px 20px;max-width:1700px;margin:0 auto}
+.deck{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;padding:0 20px 20px;max-width:1700px;margin:0 auto;align-items:stretch}
 @media(max-width:1020px){.deck{grid-template-columns:1fr}}
 .cat-item{padding:8px 0;border-bottom:1px solid rgba(22,35,60,.6);font-size:11.5px}
 .cat-item:last-child{border-bottom:none}
@@ -238,7 +243,8 @@ header{padding:12px 20px}
 #quote strong{font:650 28px var(--sans);letter-spacing:-.035em}
 #quote small{font-size:11px;color:var(--dim)}
 .up{color:var(--emerald)}.dn{color:var(--crimson)}
-#chart,.chart-empty{height:288px;touch-action:pan-y}
+#chart,.chart-empty{height:100%;min-height:288px;touch-action:pan-y}
+.chart-wrap{min-height:288px}
 .chart-meta{gap:8px 14px;font-size:11px}
 .issuer-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
 .issuer-card.selected{border-color:var(--cyan);box-shadow:none;background:linear-gradient(125deg,#0c2238,#091528)}
@@ -307,3 +313,30 @@ nav{display:none}
   .workspace{gap:10px}
 }
 @media(prefers-reduced-motion:reduce){*::after,*::before,*{animation:none!important;transition:none!important}}
+
+
+/* ---------- layout polish: zero dead space ---------- */
+.paper-pill{display:inline-block;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.08em;
+  color:var(--emerald);border:1px solid rgba(16,185,129,.55);background:rgba(16,185,129,.1);
+  padding:4px 10px;border-radius:20px;margin:-4px 0 12px}
+.no-pool-pill{display:inline-block;font-family:var(--mono);font-size:10px;color:var(--dim2);
+  border:1px dashed var(--edge2);background:rgba(22,35,60,.25);padding:5px 10px;border-radius:5px;margin:6px 0}
+.issuer-card.inert{opacity:.85;cursor:pointer}
+.issuer-empty{padding:6px 0 2px}
+.pt-footer{margin-top:10px;font-family:var(--mono);font-size:9.5px;color:var(--dim);
+  border-top:1px dashed rgba(22,35,60,.9);padding-top:8px}
+/* uniform bottom deck heights: consistent compact scroll areas */
+#catalysts,#paperTrades{max-height:330px;overflow-y:auto}
+.deck .card{display:flex;flex-direction:column}
+.bb-list{max-height:210px}
+.bb-entry{padding:6px 0;border-bottom:1px solid rgba(22,35,60,.5);font-family:var(--mono);font-size:10px;line-height:1.55}
+.bb-entry:last-child{border-bottom:none}
+.bb-badge{display:inline-block;padding:1px 7px;border-radius:3px;font-weight:700;font-size:9px;letter-spacing:.06em;margin-right:6px}
+.bb-badge.v-veto{color:var(--crimson);border:1px solid rgba(239,68,68,.5);background:rgba(239,68,68,.1)}
+.bb-badge.v-caution{color:var(--amber);border:1px solid rgba(245,158,11,.5);background:rgba(245,158,11,.1)}
+.bb-badge.v-cleared{color:var(--emerald);border:1px solid rgba(16,185,129,.5);background:rgba(16,185,129,.1)}
+.bb-meta{color:var(--dim);font-size:9px;margin-top:2px}
+/* flight card fills row 1 height */
+.flight .card{height:100%;display:flex;flex-direction:column}
+.flight .chart-wrap{flex:1}
+@media(max-width:640px){.issuers-strip{padding:0 10px 12px}}

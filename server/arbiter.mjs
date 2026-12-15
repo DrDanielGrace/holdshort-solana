@@ -175,13 +175,13 @@ export function evaluateTrade(input, ctx) {
     } else if (orderUsd > reserveUsd * RULES.WARN_ORDER_SHARE) {
       warn = true;
       reasons.push({ rule: 'DEPTH_GATE', code: 'WARN_TIGHT_DEPTH',
-        detail: `Order exceeds 1.5% of pool reserve — consider clipping into smaller tranches.` });
+        detail: `Order exceeds 1.5% of pool reserve, consider clipping into smaller tranches.` });
     } else {
       reasons.push({ rule: 'DEPTH_GATE', code: 'PASS_DEPTH', detail: `Order is ${(100 * orderUsd / reserveUsd).toFixed(2)}% of pool reserve.` });
     }
   } else {
     veto = true;
-    reasons.push({ rule: 'DEPTH_GATE', code: 'VETO_NO_DEPTH_DATA', detail: 'Pool reserve unavailable — depth gate inconclusive.' });
+    reasons.push({ rule: 'DEPTH_GATE', code: 'VETO_NO_DEPTH_DATA', detail: 'Pool reserve unavailable, depth gate inconclusive.' });
   }
 
   /* ---- Rule 3: Modelled AMM slippage & fee budget ---- */
@@ -221,17 +221,17 @@ export function evaluateTrade(input, ctx) {
     if (Math.abs(deviationBps) > RULES.DEPEG_VETO_BPS) {
       veto = true;
       reasons.push({ rule: 'DEPEG_GATE', code: 'VETO_POOL_DEPEG',
-        detail: `Pool $${poolPrice.toFixed(2)} deviates ${deviationBps.toFixed(0)} bps from CoinGecko reference $${refPrice.toFixed(2)} — depeg beyond 250 bps.` });
+        detail: `Pool $${poolPrice.toFixed(2)} deviates ${deviationBps.toFixed(0)} bps from CoinGecko reference $${refPrice.toFixed(2)}, depeg beyond 250 bps.` });
     } else if (Math.abs(deviationBps) > RULES.DEPEG_WARN_BPS) {
       warn = true;
       reasons.push({ rule: 'DEPEG_GATE', code: 'WARN_REF_DIVERGENCE',
-        detail: `Pool deviates ${deviationBps.toFixed(0)} bps from reference — verify venue before executing.` });
+        detail: `Pool deviates ${deviationBps.toFixed(0)} bps from reference, verify venue before executing.` });
     } else {
       reasons.push({ rule: 'DEPEG_GATE', code: 'PASS_PEG', detail: `Pool within ${Math.abs(deviationBps).toFixed(0)} bps of reference.` });
     }
   } else {
     veto = true;
-    reasons.push({ rule: 'DEPEG_GATE', code: 'VETO_NO_REF_DATA', detail: 'Reference or pool price missing — depeg gate inconclusive.' });
+    reasons.push({ rule: 'DEPEG_GATE', code: 'VETO_NO_REF_DATA', detail: 'Reference or pool price missing, depeg gate inconclusive.' });
   }
   // sibling-venue routing
   let betterVenue = null;
@@ -248,7 +248,7 @@ export function evaluateTrade(input, ctx) {
         betterVenue = { mint: s.mint, issuer: s.issuer, priceUsd: sp, reserveUsd: sr, spreadBps: -cheaper };
         warn = true;
         reasons.push({ rule: 'DEPEG_GATE', code: 'WARN_BETTER_ISSUER_AVAILABLE',
-          detail: `${s.issuer} pool prices $${sp.toFixed(2)} (${Math.abs(cheaper).toFixed(0)} bps ${cheaper > 0 ? 'higher' : 'lower'}${deeper ? ', deeper reserve' : ''}) — compare issuer terms first.` });
+          detail: `${s.issuer} pool prices $${sp.toFixed(2)} (${Math.abs(cheaper).toFixed(0)} bps ${cheaper > 0 ? 'higher' : 'lower'}${deeper ? ', deeper reserve' : ''}), compare issuer terms first.` });
         break;
       }
     }
@@ -262,7 +262,7 @@ export function evaluateTrade(input, ctx) {
   } else if (vol24 != null && vol24 < RULES.MIN_POOL_VOLUME_24H) {
     veto = true;
     reasons.push({ rule: 'STALENESS_GATE', code: 'VETO_STALE_OR_DEAD_POOL',
-      detail: `24h pool volume $${vol24.toFixed(0)} below $${RULES.MIN_POOL_VOLUME_24H.toLocaleString()} — no real flow to exit into.` });
+      detail: `24h pool volume $${vol24.toFixed(0)} below $${RULES.MIN_POOL_VOLUME_24H.toLocaleString()}, no real flow to exit into.` });
   } else {
     reasons.push({ rule: 'STALENESS_GATE', code: 'PASS_LIVE_QUOTE',
       detail: `Reported 24h volume $${Math.round(vol24).toLocaleString()}.` });
@@ -274,7 +274,7 @@ export function evaluateTrade(input, ctx) {
       detail: `${ctx.catalyst.hits.length} verified operational event(s) observed. ${ctx.catalyst.note}` });
   } else {
     reasons.push({ rule: 'CATALYST_DISCIPLINE', code: 'INFO_NO_CATALYST_EDGE',
-      detail: ctx.catalyst?.note || 'Insufficient evidence — schedule/weather alone does not confirm a price move.' });
+      detail: ctx.catalyst?.note || 'Insufficient evidence, schedule/weather alone does not confirm a price move.' });
   }
 
   /* ---- verdict ---- */

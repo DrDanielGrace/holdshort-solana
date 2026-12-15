@@ -1,4 +1,4 @@
-/* HoldShort-SOL — Midnight Flight Deck client logic.
+/* HoldShort-SOL, Midnight Flight Deck client logic.
  * All fetches use relative ./api paths so the app works identically at
  * http://localhost:8094/ and under a proxied /holdshort-sol/ subpath. */
 
@@ -9,32 +9,33 @@ const $ = id => document.getElementById(id);
 const nf2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function fmtUsd(x, digits = 2) {
-  if (x == null || !Number.isFinite(Number(x))) return '—';
+  if (x == null || !Number.isFinite(Number(x))) return '-';
   const n = Number(x);
   const abs = Math.abs(n);
-  if (abs > 0 && abs < 0.01) return '<$0.01';
+  const sign = n < 0 ? '-' : '';
+  if (abs > 0 && abs < 0.01) return n < 0 ? '-<$0.01' : '<$0.01';
   if (abs && abs < 1) digits = 2;
-  if (abs >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
-  if (abs >= 1e6) return `$${(n / 1e6).toFixed(2)}M`;
-  if (abs >= 1e5) return `$${(n / 1e3).toFixed(1)}K`;
-  if (abs >= 1000) return `$${nf2.format(n)}`;
-  return `$${n.toFixed(digits)}`;
+  if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(2)}M`;
+  if (abs >= 1e5) return `${sign}$${(abs / 1e3).toFixed(1)}K`;
+  if (abs >= 1000) return `${sign}$${nf2.format(abs)}`;
+  return `${sign}$${abs.toFixed(digits)}`;
 }
 function fmtNum(x, digits = 2) {
-  if (x == null || !Number.isFinite(Number(x))) return '—';
+  if (x == null || !Number.isFinite(Number(x))) return '-';
   return Number(x).toLocaleString('en-US', { maximumFractionDigits: digits });
 }
 function fmtBps(x) {
-  if (x == null || !Number.isFinite(Number(x))) return '—';
+  if (x == null || !Number.isFinite(Number(x))) return '-';
   const n = Number(x);
   return `${n >= 0 ? '+' : ''}${Math.round(n)} bps`;
 }
 function fmtPct(x) {
-  if (x == null || !Number.isFinite(Number(x))) return '—';
+  if (x == null || !Number.isFinite(Number(x))) return '-';
   const n = Number(x);
   return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
 }
-function shortMint(m) { return m ? `${m.slice(0, 6)}…${m.slice(-4)}` : '—'; }
+function shortMint(m) { return m ? `${m.slice(0, 6)}…${m.slice(-4)}` : '-'; }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function clsPct(x) { return x == null ? '' : Number(x) >= 0 ? 'up' : 'dn'; }
 
@@ -91,7 +92,7 @@ function renderWatchlist() {
       html += `<div role="button" tabindex="0" title="${esc(a.name)}" class="wl-row ${a.id === state.assetId ? 'active' : ''}" data-asset="${a.id}">
         <span class="wl-sym">${esc(a.symbol)}</span>
         <span class="wl-mid">
-          <div class="wl-price num">${p != null ? fmtUsd(p) : '—'}</div>
+          <div class="wl-price num">${p != null ? fmtUsd(p) : '-'}</div>
           <div class="wl-issuers">${a.issuerCount} issuer${a.issuerCount === 1 ? '' : 's'}</div>
         </span>
         <span style="text-align:right">
@@ -272,7 +273,7 @@ function reset() {
   $('runEval').disabled = !state.selectedMint;
   $('copyBlink').disabled = !state.selectedMint || state.side !== 'BUY' || !state.deep?.issuers.some(i => i.mint === state.selectedMint);
   const issuer = state.deep?.issuers.find(i => i.mint === state.selectedMint);
-  const name = issuer?.issuer ?? (state.selectedMint ? 'BAONK · simulated' : '—');
+  const name = issuer?.issuer ?? (state.selectedMint ? 'BAONK · simulated' : '-');
   $('logPaper').textContent = 'Log paper trade';
   $('route').textContent = [state.deep?.asset.symbol, name, shortMint(state.selectedMint)].filter(Boolean).join('  /  ');
   setPfd('idle', 'Ready to check', 'Choose a size or try a preset above');
@@ -293,7 +294,7 @@ async function selectAsset(id) {
   $('chartMeta').innerHTML = '';
   $('issuerGrid').innerHTML = '<div class="skeleton" style="height:120px"></div>';
   $('rulesList').innerHTML = '';
-  setPfd('idle', 'STANDBY — CONFIGURE ORDER', '');
+  setPfd('idle', 'STANDBY, CONFIGURE ORDER', '');
   drawChart();
 
   const deep = await api(`asset/${id}`).catch(() => null);
@@ -302,7 +303,7 @@ async function selectAsset(id) {
     $('issuerGrid').textContent = 'Select the asset again to retry.';
     $('chartTitle').textContent = 'Market unavailable';
     chart.style.display = 'none';
-    $('chartEmpty').textContent = 'asset data temporarily unavailable — CoinGecko upstream did not respond';
+    $('chartEmpty').textContent = 'asset data temporarily unavailable, CoinGecko upstream did not respond';
     $('chartEmpty').style.display = 'flex';
     return;
   }
@@ -317,6 +318,8 @@ async function selectAsset(id) {
   renderChartSection();
   renderIssuerMatrix();
   reset();
+  /* auto-run the standing pre-trade check so the panel is live immediately */
+  if (state.selectedMint) runEvaluation();
   return true;
 }
 
@@ -328,7 +331,7 @@ function renderChartSection() {
   if (!deep.ohlcv || !deep.ohlcv.length) {
     $('chartSrc').textContent = '';
     $('chartEmpty').textContent = meta?.error
-      ? `No active OHLCV pool candles for this asset's verified mints (${meta.error}) — showing issuer matrix below.`
+      ? `No active OHLCV pool candles for this asset's verified mints (${meta.error}), showing issuer matrix below.`
       : 'No pool with reported depth and at least $1,000 in daily volume. Review the issuers below.';
     $('chartEmpty').style.display = 'flex';
     chart.style.display = 'none';
@@ -343,7 +346,7 @@ function renderChartSection() {
   $('chartMeta').innerHTML = `
     <span>High <b class="num">${fmtUsd(meta?.high48h)}</b></span>
     <span>Low <b class="num">${fmtUsd(meta?.low48h)}</b></span>
-    <span>Volatility <span class="vol-badge num">${meta?.realizedVolAnnualPct != null ? meta.realizedVolAnnualPct.toFixed(0) + '% ann.' : '—'}</span></span>
+    <span>Volatility <span class="vol-badge num">${meta?.realizedVolAnnualPct != null ? meta.realizedVolAnnualPct.toFixed(0) + '% ann.' : '-'}</span></span>
     <span style="color:var(--dim)">${deep.ohlcv.length} hourly bars · ${esc(meta?.fetchedAt?.slice(11, 19) || '')} UTC</span>`;
 }
 
@@ -351,10 +354,15 @@ function renderIssuerMatrix() {
   const deep = state.deep;
   if (!deep.issuers.length) {
     $('issuerGrid').innerHTML = `<div style="color:var(--dim);font-family:var(--mono);font-size:11px;padding:12px">
-      No verified Solana issuer mints indexed for this asset yet — this asset may trade only on other chains. Never trust a lookalike mint.</div>`;
+      No verified Solana issuer mints indexed for this asset yet, this asset may trade only on other chains. Never trust a lookalike mint.</div>`;
     return;
   }
-  $('issuerGrid').innerHTML = [...deep.issuers].sort((a,b) => (b.topPool?.reserveUsd ?? 0) - (a.topPool?.reserveUsd ?? 0)).map(i => {
+  $('issuerGrid').innerHTML = [...deep.issuers].sort((a,b) => {
+    const aLive = a.topPool?.priceUsd > 0 ? 1 : 0;
+    const bLive = b.topPool?.priceUsd > 0 ? 1 : 0;
+    if (aLive !== bLive) return bLive - aLive;
+    return (b.topPool?.reserveUsd ?? 0) - (a.topPool?.reserveUsd ?? 0);
+  }).map(i => {
     const p = i.topPool;
     const dev = (p?.priceUsd != null && deep.reference?.priceUsd != null)
       ? (p.priceUsd - deep.reference.priceUsd) / deep.reference.priceUsd * 10000 : null;
@@ -374,11 +382,15 @@ function renderIssuerMatrix() {
         <span class="issuer-sym">${esc(i.symbol || '')}</span>
       </div>
       <div class="mint-line"><a href="https://solscan.io/token/${i.mint}" target="_blank" rel="noopener">${shortMint(i.mint)} ↗</a></div>
+      ${p?.priceUsd > 0 ? `
       <div class="kv"><span class="k">pool price</span><span class="v num">${fmtUsd(p?.priceUsd)}</span></div>
       <div class="kv"><span class="k">reserve depth</span><span class="v num">${fmtUsd(p?.reserveUsd, 0)}</span></div>
       <div class="kv"><span class="k">24h volume</span><span class="v num">${fmtUsd(p?.volume24hUsd, 0)}</span></div>
-      <div class="kv"><span class="k">dev vs reference</span><span class="v num ${dev != null && Math.abs(dev) > 250 ? 'dn' : dev != null && Math.abs(dev) > 50 ? 'warn' : ''}">${dev != null ? fmtBps(dev) : '—'}</span></div>
-      <div class="kv"><span class="k">dex</span><span class="v">${esc(p?.dex || '—')}</span></div>
+      <div class="kv"><span class="k">dev vs reference</span><span class="v num ${dev != null && Math.abs(dev) > 250 ? 'dn' : dev != null && Math.abs(dev) > 50 ? 'warn' : ''}">${dev != null ? fmtBps(dev) : '-'}</span></div>
+      <div class="kv"><span class="k">dex</span><span class="v">${esc(p?.dex || '-')}</span></div>`
+      : `<div class="issuer-empty"><span class="no-pool-pill">No active Solana DEX pool yet</span></div>
+         ${i.audit?.supplyUi != null ? `<div class="kv"><span class="k">on-chain supply</span><span class="v num">${fmtNum(i.audit.supplyUi, 0)}</span></div>` : ''}
+         <div class="kv"><span class="k">explorer</span><span class="v"><a style="color:var(--cyan);text-decoration:none" href="https://solscan.io/token/${i.mint}" target="_blank" rel="noopener">view on Solscan ↗</a></span></div>`}
       <div class="audit-line">${auditBits.join(' · ')}</div>
     </div>`;
   }).join('');
@@ -388,6 +400,7 @@ function renderIssuerMatrix() {
       state.selectedMint = el.dataset.mint;
       renderIssuerMatrix();
       reset();
+      runEvaluation();
       if (innerWidth <= 1020) $('ticket').scrollIntoView();
     };
   });
@@ -427,7 +440,7 @@ async function runEvaluation() {
   const token = revision;
   if (!(state.orderUsd >= 0.01 && state.orderUsd <= 1e8)) return setPfd('veto','Check order size','Enter $0.01 to $100 million.');
   if (!state.selectedMint) {
-    setPfd('veto', 'HOLD SHORT — NO VERIFIED MINT', 'this asset has no verified Solana issuer mint to evaluate');
+    setPfd('veto', 'HOLD SHORT, NO VERIFIED MINT', 'this asset has no verified Solana issuer mint to evaluate');
     return;
   }
   setPfd('idle', 'EVALUATING…', 'querying live CoinGecko + Solana mainnet');
@@ -451,7 +464,7 @@ async function runEvaluation() {
     renderVerdict(v);
     refreshBlackbox();
   } catch {
-    if (revision === token) setPfd('veto', 'EVALUATION ERROR', 'upstream unavailable — do not trade blind');
+    if (revision === token) setPfd('veto', 'EVALUATION ERROR', 'upstream unavailable, do not trade blind');
   } finally {
     if (revision === token) $('runEval').disabled = false;
   }
@@ -465,13 +478,13 @@ function renderVerdict(v) {
   }
   const cost = v.totalExecutionCostBps != null ? `${Math.round(v.totalExecutionCostBps)} bps estimated cost` : 'cost unknown';
   if (v.verdict === 'CLEARED_TO_EXECUTE') {
-    setPfd('clear', 'CHECKS PASSED', `${cost} · est. slippage $${v.slippageUsd?.toFixed(2) ?? '—'}`);
+    setPfd('clear', 'CHECKS PASSED', `${cost} · est. slippage $${v.slippageUsd?.toFixed(2) ?? '-'}`);
     speak('Cleared to execute');
   } else if (v.verdict === 'CAUTION_REVIEW_ROUTE') {
     setPfd('caution', 'CAUTION · REVIEW', v.betterVenue ? `${v.betterVenue.issuer} is worth comparing` : cost);
     speak('Caution. Review route.');
   } else {
-    setPfd('veto', 'HOLD SHORT — TRADE VETOED', v.reasons.some(r => r.code === 'VETO_POOL_DEPEG')
+    setPfd('veto', 'HOLD SHORT, TRADE VETOED', v.reasons.some(r => r.code === 'VETO_POOL_DEPEG')
       ? `${fmtUsd(v.poolPrice)} vs ${fmtUsd(v.refPrice)} reference · ${fmtPct(v.deviationBps / 100)}`
       : v.reasons.find(r => r.code.startsWith('VETO'))?.detail || '');
     speak('Hold short. Trade vetoed.');
@@ -493,7 +506,7 @@ function renderVerdict(v) {
     $('metrics').insertAdjacentHTML('beforeend', `<div class="rule-metrics" style="padding:4px 8px">
       <span>impact <b class="num">${Math.round(v.impactBps)} bps</b></span>
       <span>fee <b class="num">${v.dexFeeBps} bps</b></span>
-      <span>est. cost <b class="num">${v.slippageUsd != null ? '$' + v.slippageUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</b></span>
+      <span>est. cost <b class="num">${v.slippageUsd != null ? '$' + v.slippageUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-'}</b></span>
       <span>size limit <b class="num">${fmtUsd(Math.floor(v.safeOrderUsd), 0)}</b></span>
     </div>`);
   }
@@ -564,7 +577,7 @@ async function refreshCatalysts() {
       <div class="cat-meta num">${esc(l.status || '')} · NET ${esc((l.net || '').replace('T', ' ').slice(0, 16))} UTC${l.pad ? ' · ' + esc(l.pad) : ''}${l.tickers.length ? ' · watches: ' + l.tickers.join(', ') : ''}</div></div>`;
   }
   for (const f of (c.faa?.items || []).slice(0, 4)) {
-    html += `<div class="cat-item"><span class="cat-kind ${f.kind}">${esc(f.kind.replace(/_/g, ' '))}</span>${esc(f.airport)} ${f.reason ? '— ' + esc(f.reason) : ''}
+    html += `<div class="cat-item"><span class="cat-kind ${f.kind}">${esc(f.kind.replace(/_/g, ' '))}</span>${esc(f.airport)} ${f.reason ? '- ' + esc(f.reason) : ''}
       <div class="cat-meta num">${f.endTime ? 'end ' + esc(f.endTime) : ''}${f.avgDelay ? 'avg delay ' + esc(f.avgDelay) : ''} · watches: ${f.tickers.join(', ')}</div></div>`;
   }
   if (!c.faa.ok) html += '<p>FAA feed unavailable</p>';
@@ -581,7 +594,7 @@ async function refreshPaperTrades() {
   const t = r.totals;
   $('ptTotals').textContent = `Shared · net ${fmtUsd(t.edgeUsd)}`;
   if (!r.trades.length) {
-    $('paperTrades').innerHTML = '<div style="color:var(--dim);font-size:11px;font-family:var(--mono)">no paper trades yet — run a hold-short check and log one</div>';
+    $('paperTrades').innerHTML = '<div style="color:var(--dim);font-size:11px;font-family:var(--mono)">no paper trades yet, run a hold-short check and log one</div>';
     return;
   }
   $('paperTrades').innerHTML = `<table class="pt-table"><tr><th>time</th><th>asset</th><th>side</th><th>size</th><th>entry</th><th>live</th><th>cost</th><th>net vs $0</th></tr>` +
@@ -593,7 +606,7 @@ async function refreshPaperTrades() {
       <td class="num">${fmtUsd(x.entryPrice)}</td>
       <td class="num">${fmtUsd(x.livePrice)}</td>
       <td class="num">${fmtUsd(x.slippageUsd)}</td>
-      <td class="num ${x.edgeUsd == null ? '' : x.edgeUsd >= 0 ? 'pos' : 'neg'}">${x.edgeUsd == null ? '—' : (x.edgeUsd >= 0 ? '+$' : '-$') + Math.abs(x.edgeUsd).toFixed(2)}</td>
+      <td class="num ${x.edgeUsd == null ? '' : x.edgeUsd >= 0 ? 'pos' : 'neg'}">${x.edgeUsd == null ? '-' : (x.edgeUsd >= 0 ? '+$' : '-$') + Math.abs(x.edgeUsd).toFixed(2)}</td>
     </tr>`).join('') + '</table>';
 }
 
@@ -605,9 +618,13 @@ async function refreshBlackbox() {
   badge.textContent = bb.intact ? `CHAIN INTACT ✓ · ${bb.count}` : 'CHAIN CORRUPTED ✗';
   badge.className = 'chain-badge ' + (bb.intact ? 'ok' : 'bad');
   $('bbHead').textContent = bb.headHash ? `head ${bb.headHash}` : 'genesis pending';
+  const verdictLabel = v => v === 'CLEARED_TO_EXECUTE' ? 'CLEAR' : v === 'HOLD_SHORT_VETO' ? 'VETO' : 'CAUTION';
+  const humanize = s => String(s || '').replace(/^(VETO|WARN|PASS|INFO)_/, '').replaceAll('_', ' ').toLowerCase();
   $('bbList').innerHTML = (bb.entries || []).map(e => {
     const vc = e.verdict === 'CLEARED_TO_EXECUTE' ? 'v-cleared' : e.verdict === 'HOLD_SHORT_VETO' ? 'v-veto' : 'v-caution';
-    return `<div>#${e.seq} ${esc((e.ts || '').slice(11, 19))} <span class="${vc}">${esc(e.verdict)}</span> ${esc(e.assetId || '')} $${e.orderUsd ?? '—'} · ${esc((e.reasons || []).slice(0, 2).join(','))}</div>`;
+    const reasons = (e.reasons || []).slice(0, 2).map(humanize).filter(Boolean).join('; ');
+    return `<div class="bb-entry"><span class="bb-badge ${vc}">${verdictLabel(e.verdict)}</span>${esc(e.assetId || '')} · $${fmtNum(e.orderUsd, 0)}
+      <div class="bb-meta">#${e.seq} · ${esc((e.ts || '').slice(11, 19))} UTC${reasons ? ' · ' + esc(reasons) : ''}</div></div>`;
   }).join('') || '<div>no entries yet</div>';
 }
 
@@ -625,7 +642,7 @@ $('walletBtn').onclick = async () => {
       $('walletBtn').textContent = `◈ ${state.wallet.slice(0, 4)}…${state.wallet.slice(-4)}`;
       $('walletBtn').classList.add('active');
       loadWallet(state.wallet);
-    } catch { /* user declined — fall back to inspect mode */ }
+    } catch { /* user declined, fall back to inspect mode */ }
   }
 };
 let walletRequest = 0;
@@ -638,7 +655,7 @@ async function loadWallet(addr) {
     $('walletOut').innerHTML = `<div style="color:var(--crimson);font-size:11px;font-family:var(--mono)">${esc(w?.error || 'RPC unavailable')}</div>`;
     return;
   }
-  const rows = [`<div class="w-addr">${esc(addr)}</div><div class="w-row"><span>SOL</span><span class="num">${w.sol != null ? w.sol.toFixed(4) : '—'} SOL</span></div>`];
+  const rows = [`<div class="w-addr">${esc(addr)}</div><div class="w-row"><span>SOL</span><span class="num">${w.sol != null ? w.sol.toFixed(4) : '-'} SOL</span></div>`];
   for (const t of (w.tokens || []).slice(0, 12)) {
     rows.push(`<div class="w-row"><span>${esc(t.symbol || shortMint(t.mint))}${t.isToken2022 ? ' <small style="color:var(--dim)">T22</small>' : ''}${t.known ? ' <small style="color:var(--emerald)">RWA</small>' : ''}</span><span class="num">${fmtNum(t.uiAmount, 4)}</span></div>`);
   }
@@ -678,11 +695,11 @@ function renderProvenance() {
   /* endpoints cited are static knowledge of what the server uses per view */
   $('provenance').innerHTML = `<div style="font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--dim);margin-bottom:4px">COINGECKO ENDPOINT PROVENANCE</div>` +
     [
-      '/rwas/markets?asset_type=stock — reference prices',
-      '/rwas/{id}?tokens=true — verified Solana mints',
-      '/onchain/simple/networks/solana/token_price — live on-chain prices',
-      '/onchain/networks/solana/tokens/{mint}/pools — DEX pools/depth',
-      '/onchain/networks/solana/pools/{pool}/ohlcv/hour — 48h candles'
+      '/rwas/markets?asset_type=stock, reference prices',
+      '/rwas/{id}?tokens=true, verified Solana mints',
+      '/onchain/simple/networks/solana/token_price, live on-chain prices',
+      '/onchain/networks/solana/tokens/{mint}/pools, DEX pools/depth',
+      '/onchain/networks/solana/pools/{pool}/ohlcv/hour, 48h candles'
     ].map(l => `<div class="prov-line"><span>${esc(l)}</span></div>`).join('');
 }
 

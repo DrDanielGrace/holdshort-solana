@@ -1,119 +1,106 @@
 # HoldShort-SOL
-### Aerospace Tokenized-Stock Flight Deck & Pre-Trade Safety Arbiter on Solana
 
-**Live Demo:** https://hackathon.creativegrace.tech/holdshort-sol/
-**Track:** CoinGecko × Superteam "Long Tail" Hackathon — **Trading & Financial Markets**
-© 2026 Daniel Ayobamidele Grace (Creative Grace) — MIT License
+Pre-trade safety arbiter for aerospace tokenized stocks on Solana.
 
-HoldShort-SOL solves a real, verified Solana trading hazard: 9 major aerospace & space
-stocks (SpaceX, Rocket Lab, Boeing, Lockheed Martin, GE Aerospace, Honeywell, Palantir,
-AST SpaceMobile, Intuitive Machines) now trade 24/7 on Solana across **multiple competing
-issuers** (xStocks, Ondo, Backpack Securities, Securitize) and DEXes — and traders get hurt
-by wide cross-issuer spreads, fake lookalike tickers, depegged dead pools, and event-driven
-FOMO around launch scrubs and FAA ground stops.
+**CoinGecko x Superteam "Long Tail" Hackathon, Trading and Financial Markets track.**
+**Daniel Ayobamidele Grace (Creative Grace). MIT license. Zero external dependencies.**
 
-Before any execution, the **6-Rule Deterministic Hold-Short Arbiter** verifies the exact
-SPL / Token-2022 mint against CoinGecko's registry, gates liquidity depth, computes balanced-pool
-price impact + safe clip size, detects cross-issuer depegs (such as the live `$21.53` vs
-`~$60` `RKLBon` trap), vetoes stale or zero-volume pools, and enforces honest catalyst
-discipline. Every decision is sealed into a **SHA-256 hash-chained black-box ledger**, and
-the paper-trading journal benchmarks every trade **vs simply doing nothing**.
+- **Live demo:** https://hackathon.creativegrace.tech/holdshort-sol/
+- **Repo:** https://github.com/DrDanielGrace/holdshort-sol
 
-## Screenshots
+## The problem
 
-### Desktop Flight Deck — 48h OHLCV Chart, Cross-Issuer Matrix & Pre-Trade Check
-![HoldShort-SOL Desktop Flight Deck](docs/screenshots/flight-deck.png)
+Nine major aerospace and space stocks (SpaceX, Rocket Lab, Boeing, Lockheed Martin,
+GE Aerospace, Honeywell, Palantir, AST SpaceMobile, Intuitive Machines) now trade 24/7
+on Solana across multiple issuers (xStocks, Ondo, Backpack, Securitize) and multiple
+DEXes. Three real hazards cost traders money every day:
 
-### Live 64% Depeg Trap Caught (`RKLBon` `$21.53` vs `~$60` Reference)
-![HoldShort-SOL RKLBon Depeg Veto](docs/screenshots/depeg.png)
+1. **Cross-issuer spreads.** The same stock trades at different prices on different
+   issuer mints, sometimes 47 to 114+ bps apart on SpaceX alone.
+2. **Fake lookalike tickers.** Searching for a real ticker can surface a scam pool
+   with a near-identical symbol.
+3. **Depegged illiquid pools.** Thin pools can quote prices wildly off reference,
+   and a market order walks the book before the trader notices.
 
-### Live Aviation & Space Catalysts, Paper vs Do-Nothing Benchmark & SHA-256 Black Box
-![HoldShort-SOL Catalysts and Black Box](docs/screenshots/catalysts-blackbox.png)
+## What it does
 
-### Responsive Mobile Flight Deck (390px)
-![HoldShort-SOL Mobile Flight Deck](docs/screenshots/mobile.png)
+HoldShort-SOL pins every asset to its verified Solana SPL mint from CoinGecko,
+compares every live issuer and DEX pool side by side, and runs a deterministic
+6-rule pre-trade safety arbiter before any execution:
 
-## Setup (60 seconds)
+1. **Mint audit.** The mint must match the verified CoinGecko registry entry.
+   Fake lookalikes are vetoed. Token-2022 issuer controls are shown transparently.
+2. **Liquidity depth gate.** Orders too large for the pool reserve are vetoed or warned.
+3. **Exact AMM slippage math.** Constant-product price impact plus DEX fee, with a
+   computed maximum safe clip size in USD.
+4. **Depeg and cross-issuer divergence gate.** Deviation over 250 bps from the
+   CoinGecko reference price is vetoed. Between 50 and 250 bps, the arbiter names
+   the better venue.
+5. **Quote freshness and volume gate.** Dead or empty pools are vetoed.
+6. **Catalyst evidence discipline.** Live FAA ground stops and Launch Library 2
+   launch events are shown, but schedule alone never becomes a fake trading signal.
 
-Requires **Node.js `>=20.20`** — zero external npm dependencies (no `npm install` needed).
+Every evaluation is appended to a SHA-256 hash-chained black box. Flip one bit
+and chain verification fails. Paper trades are tracked against a do-nothing
+benchmark so traders see the real cost of trading thin pools.
 
-```bash
-cp .env.example .env        # add your CoinGecko key (optional — public fallback works)
-npm start                   # pure Node.js built-ins, zero dependencies
-# open http://localhost:8094
-npm test                    # 29 deterministic arbiter, ledger & HTTP tests
-npm run smoke               # live end-to-end verification suite
-```
-
-`.env.example` (never commit `.env` — it is gitignored):
-
-```env
-COINGECKO_API_KEY=
-COINGECKO_API_BASE=https://pro-api.coingecko.com/api/v3
-SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
-PORT=8094
-PUBLIC_BASE_URL=http://localhost:8094
-```
+The app also connects Phantom or Solflare wallets and reads live SOL, USDC, SPL, and
+Token-2022 balances from Solana Mainnet RPC, and it ships authentic Solana
+Actions/Blinks v2 endpoints.
 
 ## How CoinGecko API is used
 
-| # | Endpoint | What HoldShort-SOL uses it for |
-|---|---|---|
-| 1 | `GET /rwas/markets?asset_type=stock&per_page=250` | Aggregated reference price, market cap, 24h volume/change per tokenized stock (`tokenized_market_data.*`) — the depeg reference for Rule 4 |
-| 2 | `GET /rwas/{id}?tokens=true` | **Verified Solana SPL / Token-2022 mint registry** per issuer (`tokens[].platforms.solana` + `issuer_details.name`) — the anti-lookalike root of trust for Rule 1 |
-| 3 | `GET /onchain/simple/networks/solana/token_price/{mints}` | Bulk live on-chain Solana prices, 24h volume, total reserve USD for every verified mint — powers cross-issuer spread detection |
-| 4 | `GET /onchain/networks/solana/tokens/{mint}/pools` | Top Solana DEX pools per mint (reserve depth, price, 24h volume, DEX, base/quote orientation) — inputs to depth, slippage and staleness gates |
-| 5 | `GET /onchain/networks/solana/pools/{pool}/ohlcv/hour` | 48 real hourly candles → retina canvas candlestick chart with hover crosshair + realized annualized volatility |
+**Data by CoinGecko API** (Analyst Pro, with graceful public fallback):
 
-Every figure on screen cites its exact endpoint family in the Black-Box & Provenance card;
-missing upstream data renders as `—`, never fabricated. Caching: 45s prices/pools,
-300s mint registry, 120s OHLCV with stale-while-revalidate graceful degradation.
+| Endpoint | Used for |
+|---|---|
+| `GET /rwas/markets?asset_type=stock` | reference prices, market caps, 24h change |
+| `GET /rwas/{id}?tokens=true` | verified Solana SPL mints per issuer |
+| `GET /onchain/simple/networks/solana/token_price/{mints}` | bulk live on-chain prices, volume, reserve |
+| `GET /onchain/networks/solana/tokens/{mint}/pools` | live DEX pools, depth, dex identity |
+| `GET /onchain/networks/solana/pools/{pool}/ohlcv/hour` | 48h hourly candles for the chart and volatility |
 
 ## How Solana is used
 
-- **Mainnet RPC Token-2022 mint audit** — `getAccountInfo` (`jsonParsed`) on every verified
-  mint: live on-chain supply, decimals, mint/freeze authority status, and SPL vs Token-2022
-  program detection. Regulated issuers retaining freeze authority are transparently flagged
-  as `INFO_REGULATED_ISSUER` — a documented RWA trait, not a scam flag.
-- **Phantom / Solflare wallet connect** — real `getBalance` + `getTokenAccountsByOwner`
-  across both the SPL Token program and Token-2022, so connected wallets show live SOL,
-  USDC and aerospace RWA balances. No extension? Inspect any live Solana Mainnet address instead.
-- **Solana Actions / Blinks v2** — `/actions.json` manifest plus `GET/POST/OPTIONS /api/actions/guard`
-  returning spec-compliant Action cards with `X-Action-Version: 2.2` and `X-Blockchain-Ids`
-  headers, interactive preset amounts, CORS preflight, and deterministic attestation memos.
-- **Verified-mint Jupiter routing** — execution links always use the CoinGecko-verified mint
-  (`https://jup.ag/swap/<USDC>-<verified_mint>`), never a search-result ticker.
+- **Mainnet RPC** `getAccountInfo` (jsonParsed): live mint audit, supply, decimals,
+  mint/freeze authority status, Token-2022 detection.
+- **Mainnet RPC** `getBalance` + `getTokenAccountsByOwner` (both SPL and Token-2022
+  programs): live wallet balances for connected or inspected addresses.
+- **Solana Actions / Blinks v2**: `GET/POST /api/actions/guard` returns a complete
+  action card with the live verdict and a verified-mint Jupiter swap link.
+- **Verified-mint routing**: Jupiter links are built only from registry-verified mints.
 
-## The 6 deterministic Hold-Short rules
+## Run it locally
 
-1. **MINT_AUDIT** — verified mint pinning + live Mainnet RPC audit; unverified lookalikes → `VETO_UNVERIFIED_MINT`
-2. **DEPTH_GATE** — pool reserve ≥ $25k and order ≤ 5% of reserve (warn at 1.5%); missing depth blocks clearance
-3. **SLIPPAGE_GATE** — balanced-pool constant-product impact estimate + DEX fee vs tolerance, with max safe clip size
-4. **DEPEG_GATE** — pool vs CoinGecko reference divergence (veto > 250 bps) + safer-venue comparison
-5. **STALENESS_GATE** — missing price or < $1k 24h volume → dead pool veto
-6. **CATALYST_DISCIPLINE** — live FAA NAS ground stops/delays + Launch Library 2 upcoming launches, with explicit `Insufficient evidence` honesty (correlation ≠ causation)
-
-Verdicts: `CLEARED_TO_EXECUTE` / `CAUTION_REVIEW_ROUTE` / `HOLD_SHORT_VETO`.
-
-## Architecture
-
-```
-server/   pure Node.js >=20.20 ESM, zero external dependencies
-  index.mjs      REST API + static host (relative ./api paths — proxy-safe under /holdshort-sol/)
-  coingecko.mjs  Analyst Pro client (TTL cache + provenance telemetry + public fallback)
-  arbiter.mjs    deterministic 6-rule engine + SHA-256 black box + do-nothing benchmark
-  solana.mjs     Mainnet JSON-RPC (mint audit, wallet balances, SPL + Token-2022)
-  catalysts.mjs  Launch Library 2 (with unthrottled fallback) + FAA NAS XML status
-  blinks.mjs     Solana Actions / Blinks v2
-  roster.mjs     9 verified aerospace RWAs
-  env.mjs        .env loader (never logs secrets)
-public/   Midnight Flight Deck UI (retina canvas OHLCV + crosshair, multi-issuer matrix, arbiter panel)
-tests/    29 node:test unit & HTTP tests
-scripts/  live end-to-end smoke suite
-deploy/   hardened systemd unit file
+```bash
+cp .env.example .env      # add your CoinGecko Analyst Pro key (optional, public fallback works)
+npm start                 # serves http://localhost:8094
+npm test                  # arbiter unit tests
+npm run smoke             # live end-to-end smoke test
 ```
 
----
+Node.js 22+. No `npm install` needed: there are zero external dependencies.
 
-**Data by [CoinGecko API](https://www.coingecko.com/en/api)** — prices, verified mints, pools and candles.
-Operational catalysts: Launch Library 2 (thespacedevs.com) + FAA NAS Status. Paper trading only — not financial advice.
+## Screenshots
+
+![Flight deck top](docs/screenshots/hs-top.png)
+![Full flight deck](docs/screenshots/hs-full.png)
+![Mobile layout](docs/screenshots/hs-mobile.png)
+
+## Layout
+
+```
+holdshort-solana/
++-- server/          zero-dependency Node backend (http, crypto, fs only)
+|   +-- coingecko.mjs   CoinGecko Analyst Pro client with TTL cache
+|   +-- solana.mjs      Mainnet RPC client (SPL + Token-2022)
+|   +-- arbiter.mjs     6-rule deterministic arbiter + SHA-256 black box
+|   +-- catalysts.mjs   FAA NAS status + Launch Library 2
+|   +-- blinks.mjs      Solana Actions / Blinks v2
+|   +-- index.mjs       HTTP server and REST API
++-- public/          Midnight Flight Deck UI (canvas OHLCV, no framework)
++-- tests/           node:test unit tests for all 6 rules
++-- docs/screenshots/  verified live captures
+```
+
+MIT License. Copyright (c) 2026 Daniel Ayobamidele Grace (Creative Grace).

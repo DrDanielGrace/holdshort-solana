@@ -2,8 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta property="og:type" content="website">
+<meta property="og:title" content="HoldShort-SOL | Aerospace Tokenized-Stock Flight Deck">
+<meta property="og:description" content="Pre-trade safety arbiter for aerospace tokenized stocks on Solana. Cross-issuer spread detection, fake ticker blocking, AMM slippage math, SHA-256 black box. Data by CoinGecko API.">
+<meta property="og:url" content="https://hackathon.creativegrace.tech/holdshort-sol/">
+<meta property="og:image" content="https://hackathon.creativegrace.tech/holdshort-sol/og-card.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="720">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="HoldShort-SOL | Aerospace Tokenized-Stock Flight Deck">
+<meta name="twitter:description" content="Pre-trade safety arbiter for aerospace tokenized stocks on Solana. Cross-issuer spread detection, fake ticker blocking, AMM slippage math, SHA-256 black box. Data by CoinGecko API.">
+<meta name="twitter:image" content="https://hackathon.creativegrace.tech/holdshort-sol/og-card.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HoldShort-SOL — Aerospace Tokenized-Stock Flight Deck</title>
+<title>HoldShort-SOL | Aerospace Tokenized-Stock Flight Deck</title>
 <link rel="stylesheet" href="./styles.css">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 </head>
@@ -46,17 +57,14 @@
       </div>
       <div class="chart-meta" id="chartMeta"></div>
     </div>
-    <div class="card">
-      <h3>Solana issuers <span class="tag">Select a mint to check</span></h3>
-      <div class="issuer-grid" id="issuerGrid"><div class="skeleton" style="height:120px"></div></div>
-    </div>
   </div>
 
   <!-- RIGHT: hold-short arbiter -->
   <div class="card ticket" id="ticket">
-    <h3>Pre-trade check <span class="tag">06 rules · paper only</span></h3>
+    <h3>Pre-trade check <span class="tag">06 rules</span></h3>
+    <div class="paper-pill">PAPER ONLY · $0 REAL FUNDS</div>
     <div id="route"></div>
-    <div class="pfd-banner pfd-idle" id="pfdBanner" role="status">STANDBY — CONFIGURE ORDER<div class="pfd-sub" id="pfdSub"></div></div>
+    <div class="pfd-banner pfd-idle" id="pfdBanner" role="status">STANDBY · CONFIGURE ORDER<div class="pfd-sub" id="pfdSub"></div></div>
 
     <div class="ctl-label">Side</div>
     <div class="ctl-row">
@@ -93,6 +101,13 @@
   </div>
 </main>
 
+<section class="issuers-strip">
+  <div class="card">
+    <h3>Solana issuers <span class="tag">Select a mint to check</span></h3>
+    <div class="issuer-grid" id="issuerGrid"><div class="skeleton" style="height:120px"></div></div>
+  </div>
+</section>
+
 <section class="deck">
   <div class="card">
     <h3>Live Aviation &amp; Space Catalysts <span class="tag">FAA + Launch Library 2</span></h3>
@@ -101,17 +116,18 @@
   <div class="card" id="paper">
     <h3>Paper vs Do-Nothing <span class="tag" id="ptTotals"></span></h3>
     <div id="paperTrades"><div class="skeleton" style="height:90px"></div></div>
+    <div class="pt-footer">Benchmark vs holding $0 cash (paper simulation, no real funds)</div>
   </div>
   <div class="card">
     <h3>SHA-256 Black Box <span class="chain-badge ok" id="chainBadge">…</span></h3>
-    <div class="bb-head" id="bbHead">—</div>
+    <div class="bb-head" id="bbHead">-</div>
     <div class="bb-list" id="bbList"></div>
     <div class="prov" id="provenance"></div>
   </div>
 </section>
 
 <div class="wallet-panel" id="walletPanel">
-  <h4>Wallet — Solana Mainnet</h4>
+  <h4>Wallet, Solana Mainnet</h4>
   <div id="walletBody">
     <div style="font-size:11px;color:var(--dim2);line-height:1.6">
       Connect <b>Phantom</b> or <b>Solflare</b> to see live SOL / USDC / aerospace RWA balances,
