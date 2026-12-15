@@ -46,6 +46,9 @@ async function api(path, opts) {
   return data;
 }
 
+/* ---------------- asset response cache (45s) ---------------- */
+const assetCache = new Map();
+
 /* ---------------- global state ---------------- */
 const state = {
   markets: null,
@@ -324,7 +327,12 @@ async function selectAsset(id) {
   setPfd('idle', 'STANDBY, CONFIGURE ORDER', '');
   drawChart();
 
-  const deep = await api(`asset/${id}`).catch(() => null);
+  const hit = assetCache.get(id);
+  let deep = hit && Date.now() - hit.at < 45_000 ? hit.data : null;
+  if (!deep) {
+    deep = await api(`asset/${id}`).catch(() => null);
+    if (deep && !deep.error) assetCache.set(id, { at: Date.now(), data: deep });
+  }
   if (token !== request) return;
   if (!deep || deep.error) {
     $('issuerGrid').textContent = 'Select the asset again to retry.';
@@ -334,6 +342,13 @@ async function selectAsset(id) {
     $('chartEmpty').style.display = 'flex';
     return;
   }
+  applyDeepData(deep);
+  /* auto-run the standing pre-trade check so the panel is live immediately */
+  if (state.selectedMint) runEvaluation();
+  return true;
+}
+
+function applyDeepData(deep) {
   state.deep = deep;
 
   /* pick default mint: deepest pool */
@@ -345,9 +360,6 @@ async function selectAsset(id) {
   renderChartSection();
   renderIssuerMatrix();
   reset();
-  /* auto-run the standing pre-trade check so the panel is live immediately */
-  if (state.selectedMint) runEvaluation();
-  return true;
 }
 
 function renderChartSection() {
@@ -604,6 +616,9 @@ $('presetDepeg').onclick = preset('rocket-lab',1000,100,'depeg');
 async function refreshCatalysts() {
   const c = await api('catalysts').catch(() => null);
   if (!c) { $('catalysts').innerHTML = '<div style="color:var(--dim);font-size:11px">catalyst feed unavailable</div>'; return; }
+  renderCatalystData(c);
+}
+function renderCatalystData(c) {
   let html = '';
   for (const l of (c.launches?.items || []).slice(0, 4)) {
     html += `<div class="cat-item"><span class="cat-kind launch">launch</span>${esc(l.name)}
@@ -624,6 +639,9 @@ async function refreshCatalysts() {
 async function refreshPaperTrades() {
   const r = await api('paper-trades').catch(() => null);
   if (!r || !Array.isArray(r.trades)) return;
+  renderPaperData(r);
+}
+function renderPaperData(r) {
   const t = r.totals;
   $('ptTotals').textContent = `Shared · net ${fmtUsd(t.edgeUsd)}`;
   if (!r.trades.length) {
@@ -647,6 +665,9 @@ async function refreshPaperTrades() {
 async function refreshBlackbox() {
   const bb = await api('blackbox').catch(() => null);
   if (!bb) return;
+  renderBlackboxData(bb);
+}
+function renderBlackboxData(bb) {
   const badge = $('chainBadge');
   badge.textContent = bb.intact ? `CHAIN INTACT ✓ · ${bb.count}` : 'CHAIN CORRUPTED ✗';
   badge.className = 'chain-badge ' + (bb.intact ? 'ok' : 'bad');
@@ -714,14 +735,50 @@ document.addEventListener('click', ev => {
 });
 
 /* ---------------- boot + refresh loops ---------------- */
+function paintBootstrap(d) {
+  if (!d?.markets?.assets) return;
+  state.markets = d.markets;
+  renderWatchlist();
+  renderAlerts();
+  if (d.deep && d.deep.asset?.id === state.assetId && !d.deep.error) {
+    assetCache.set(state.assetId, { at: Date.now(), data: d.deep });
+    applyDeepData(d.deep);
+  }
+  if (d.verdict && !d.verdict.error && state.selectedMint === d.verdict.mint) {
+    state.verdict = d.verdict;
+    renderVerdict(d.verdict);
+  }
+  if (d.catalysts) renderCatalystData(d.catalysts);
+  if (d.paperTrades?.trades) renderPaperData(d.paperTrades);
+  if (d.blackbox) renderBlackboxData(d.blackbox);
+}
+
 async function boot() {
-  selectAsset(state.assetId);
-  updateMarkets();
-  refreshCatalysts();
-  refreshPaperTrades();
-  refreshBlackbox();
   /* provenance is part of the blackbox card footer */
   renderProvenance();
+
+  /* instant paint from the last visit: full deck in ~15ms, zero skeletons */
+  try {
+    const raw = localStorage.getItem('hss_boot_v1');
+    if (raw) {
+      const cached = JSON.parse(raw);
+      if (cached?.data?.markets && Date.now() - cached.ts < 600_000) paintBootstrap(cached.data);
+    }
+  } catch { /* corrupted cache is fine, live fetch follows */ }
+
+  /* one single gzipped request replaces six sequential round trips */
+  const d = await api('bootstrap').catch(() => null);
+  if (d?.markets) {
+    paintBootstrap(d);
+    try { localStorage.setItem('hss_boot_v1', JSON.stringify({ ts: Date.now(), data: d })); } catch { /* storage full */ }
+  } else {
+    /* fallback: original multi-request boot if bootstrap is unavailable */
+    selectAsset(state.assetId);
+    updateMarkets();
+    refreshCatalysts();
+    refreshPaperTrades();
+    refreshBlackbox();
+  }
 }
 
 function renderProvenance() {

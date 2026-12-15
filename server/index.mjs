@@ -2,6 +2,7 @@
  * index.mjs - HoldShort Solana HTTP server. Pure node built-ins.
  */
 import http from 'node:http';
+import zlib from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -275,11 +276,110 @@ async function runEvaluation(input) {
   return { ...verdict, jupiterUrl: verdict.verdict === 'CLEARED_TO_EXECUTE' ? jupiterSwapUrl(input.mint, input.side) : null };
 }
 
+/* ---------------- paper trades payload (shared) ---------------- */
+
+async function buildPaperTradesPayload(marketsSnapshot) {
+  const trades = paperList();
+  /* live mark-to-market using the best venue price of each asset */
+  const markets = marketsSnapshot || await buildMarkets();
+  const marked = trades.map(t => {
+    const a = markets.assets.find(x => x.id === t.assetId);
+    const live = a?.issuers?.find(i => i.mint === t.mint)?.priceUsd ?? null;
+    return markPaperTrade(t, live);
+  });
+  const totals = marked.reduce((acc, t) => {
+    if (t.pnlUsd != null) acc.pnlUsd += t.pnlUsd;
+    if (t.edgeUsd != null) acc.edgeUsd += t.edgeUsd;
+    return acc;
+  }, { pnlUsd: 0, edgeUsd: 0 });
+  const complete = marked.length > 0 && marked.every(t => t.edgeUsd != null);
+  return { trades: marked.reverse(), count: marked.length, totals: { pnlUsd: complete ? Math.round(totals.pnlUsd * 100) / 100 : null, edgeUsd: complete ? Math.round(totals.edgeUsd * 100) / 100 : null, benchmarkUsd: 0 } };
+}
+
+/* ---------------- background RAM pre-warmer ---------------- */
+
+const warm = { markets: null, marketsAt: 0, deep: new Map(), bootstrap: null };
+const WARM_ASSETS = ['spacex', 'rocket-lab', 'boeing', 'lockheed-martin', 'palantir'];
+const WARM_SERVE_MAX_AGE = 120_000;
+
+function fresh(age) { return age != null && Date.now() - age < WARM_SERVE_MAX_AGE; }
+
+function warmVerdict(deep, catalysts) {
+  if (!deep?.issuers?.length) return null;
+  const asset = assetById('spacex');
+  const best = deep.issuers
+    .filter(i => i.topPool?.priceUsd > 0 && i.topPool.volume24hUsd >= 1000)
+    .sort((a, b) => (b.topPool.reserveUsd ?? 0) - (a.topPool.reserveUsd ?? 0))[0];
+  const mint = best?.mint || deep.issuers[0]?.mint || null;
+  if (!mint) return null;
+  const sel = deep.issuers.find(i => i.mint === mint);
+  const ctx = {
+    verifiedMints: deep.issuers,
+    refPrice: deep.reference?.priceUsd ?? null,
+    pool: sel?.topPool || null,
+    siblings: deep.issuers
+      .filter(i => i.mint !== mint && i.topPool)
+      .map(i => ({ mint: i.mint, issuer: i.issuer, priceUsd: i.topPool.priceUsd, reserveUsd: i.topPool.reserveUsd, volume24hUsd: i.topPool.volume24hUsd })),
+    mintAudit: sel?.audit || null,
+    catalyst: asset ? catalystAssessment(catalysts, asset.symbol) : null
+  };
+  const input = { assetId: 'spacex', mint, side: 'BUY', orderUsd: 2500, maxSlippageBps: 100 };
+  const v = evaluateTrade(input, ctx);
+  return { ...v, jupiterUrl: v.verdict === 'CLEARED_TO_EXECUTE' ? jupiterSwapUrl(mint, 'BUY') : null };
+}
+
+async function buildBootstrapSnapshot() {
+  const [markets, deep, catalysts] = await Promise.all([
+    buildMarkets(), buildAssetDeepDive('spacex'), getCatalysts()
+  ]);
+  const verdict = deep ? warmVerdict(deep, catalysts) : null;
+  const paperTrades = await buildPaperTradesPayload(markets);
+  const chain = verifyBlackboxChain();
+  const blackbox = { ...chain, entries: chain.intact ? blackboxTail(25) : [] };
+  const payload = { ts: new Date().toISOString(), markets, deep, verdict, catalysts, paperTrades, blackbox };
+  const jsonBuf = Buffer.from(JSON.stringify(payload));
+  return { payload, jsonBuf, gzBuf: zlib.gzipSync(jsonBuf), builtAt: Date.now() };
+}
+
+async function warmBootstrap() {
+  try {
+    const snap = await buildBootstrapSnapshot();
+    warm.bootstrap = snap;
+    warm.markets = snap.payload.markets;
+    warm.marketsAt = snap.builtAt;
+    /* warm the other demo assets in parallel so asset clicks hit RAM */
+    const others = WARM_ASSETS.filter(id => id !== 'spacex');
+    await Promise.all(others.map(async id => {
+      try {
+        const d = await buildAssetDeepDive(id);
+        if (d) warm.deep.set(id, { at: Date.now(), data: d });
+      } catch { /* keep serving previous warm copy */ }
+    }));
+    if (snap.payload.deep) warm.deep.set('spacex', { at: Date.now(), data: snap.payload.deep });
+  } catch { /* upstream hiccup: keep serving previous snapshot */ }
+}
+
+function startWarmer() {
+  warmBootstrap();
+  setInterval(warmBootstrap, 30_000).unref();
+}
+
 /* ---------------- tiny http helpers ---------------- */
 
-function sendJson(res, status, obj, extraHeaders = {}) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...extraHeaders });
-  res.end(JSON.stringify(obj));
+function gzipOk(req) {
+  return /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+}
+
+function sendJson(req, res, status, obj, extraHeaders = {}) {
+  let buf = Buffer.from(JSON.stringify(obj));
+  const headers = { 'content-type': 'application/json; charset=utf-8', ...extraHeaders };
+  if (gzipOk(req) && buf.length > 256) {
+    buf = zlib.gzipSync(buf);
+    headers['content-encoding'] = 'gzip';
+    headers['vary'] = 'Accept-Encoding';
+  }
+  res.writeHead(status, headers);
+  res.end(buf);
 }
 
 function readBody(req) {
@@ -294,16 +394,41 @@ function readBody(req) {
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon' };
 
-function serveStatic(res, urlPath) {
-  let rel = decodeURIComponent(urlPath);
+/* static files are pre-gzipped in RAM after first read, invalidated by mtime */
+const staticCache = new Map();
+function staticEntry(target) {
+  let mtime = 0;
+  try { mtime = fs.statSync(target).mtimeMs; } catch { return null; }
+  const hit = staticCache.get(target);
+  if (hit && hit.mtime === mtime) return hit;
+  let raw;
+  try { raw = fs.readFileSync(target); } catch { return null; }
+  const ext = path.extname(target);
+  const compressible = ['.html', '.js', '.css', '.svg', '.json'].includes(ext);
+  const entry = { mtime, raw, gz: compressible && raw.length > 256 ? zlib.gzipSync(raw) : null, ext };
+  staticCache.set(target, entry);
+  return entry;
+}
+
+function serveStatic(req, res, url) {
+  let rel = decodeURIComponent(url.pathname);
   if (rel === '/' || rel === '') rel = '/index.html';
   const target = path.normalize(path.join(PUBLIC, rel));
   if (!target.startsWith(PUBLIC + path.sep)) { res.writeHead(403); res.end('forbidden'); return; }
-  fs.readFile(target, (err, data) => {
-    if (err) { res.writeHead(404); res.end('not found'); return; }
-    res.writeHead(200, { 'content-type': MIME[path.extname(target)] || 'application/octet-stream' });
-    res.end(data);
-  });
+  const entry = staticEntry(target);
+  if (!entry) { res.writeHead(404); res.end('not found'); return; }
+  const headers = { 'content-type': MIME[entry.ext] || 'application/octet-stream' };
+  /* versioned assets are immutable forever; html always revalidates */
+  if (url.searchParams.has('v')) headers['cache-control'] = 'public, max-age=31536000, immutable';
+  else headers['cache-control'] = entry.ext === '.html' ? 'no-cache' : 'public, max-age=300';
+  let body = entry.raw;
+  if (entry.gz && gzipOk(req)) {
+    body = entry.gz;
+    headers['content-encoding'] = 'gzip';
+    headers['vary'] = 'Accept-Encoding';
+  }
+  res.writeHead(200, headers);
+  res.end(body);
 }
 
 /* ---------------- routes ---------------- */
@@ -326,26 +451,41 @@ export function createServer() {
     if (req.method === 'POST' || p.startsWith('/api/wallet/')) {
       const ip = req.headers['x-forwarded-for']?.split(',').at(-1) || req.socket.remoteAddress;
       visitors.set(ip, (visitors.get(ip) || 0) + 1);
-      if (visitors.get(ip) > 60) return sendJson(res,429,{message:'Try again in a minute'});
+      if (visitors.get(ip) > 60) return sendJson(req, res,429,{message:'Try again in a minute'});
     }
       if (p === '/api/health') {
         const chain = verifyBlackboxChain();
-        return sendJson(res, 200, {
+        return sendJson(req, res, 200, {
           ok: true, service: 'holdshort-sol', ts: new Date().toISOString(),
           coingeckoTier: cg.tier(), blackbox: { intact: chain.intact, count: chain.count },
           roster: ROSTER.length, uptimeSec: Math.round(process.uptime())
         });
       }
 
+      if (p === '/api/bootstrap') {
+        let snap = warm.bootstrap;
+        if (!snap || !fresh(snap.builtAt)) {
+          try { snap = await buildBootstrapSnapshot(); } catch { return sendJson(req, res, 503, { error: 'bootstrap warming, retry shortly' }); }
+        }
+        const gz = gzipOk(req);
+        res.writeHead(200, {
+          'content-type': 'application/json; charset=utf-8',
+          ...(gz ? { 'content-encoding': 'gzip', 'vary': 'Accept-Encoding' } : {})
+        });
+        return res.end(gz ? snap.gzBuf : snap.jsonBuf);
+      }
+
       if (p === '/api/markets') {
-        return sendJson(res, 200, await buildMarkets());
+        if (warm.markets && fresh(warm.marketsAt)) return sendJson(req, res, 200, warm.markets);
+        return sendJson(req, res, 200, await buildMarkets());
       }
 
       if (p.startsWith('/api/asset/')) {
         const id = decodeURIComponent(p.split('/').pop());
-        const deep = await buildAssetDeepDive(id);
-        if (!deep) return sendJson(res, 404, { error: 'unknown asset id' });
-        return sendJson(res, 200, deep);
+        const hit = warm.deep.get(id);
+        const deep = hit && fresh(hit.at) ? hit.data : await buildAssetDeepDive(id);
+        if (!deep) return sendJson(req, res, 404, { error: 'unknown asset id' });
+        return sendJson(req, res, 200, deep);
       }
 
       if (p === '/api/evaluate' && req.method === 'POST') {
@@ -354,7 +494,7 @@ export function createServer() {
             !(body.orderUsd >= 0.01 && body.orderUsd <= 1e8) ||
             !['BUY','SELL'].includes(body.side ?? 'BUY') ||
             !((body.maxSlippageBps ?? 100) >= 1 && (body.maxSlippageBps ?? 100) <= 1000)) {
-          return sendJson(res, 400, { error: 'Check asset, mint, side, size and cost limit' });
+          return sendJson(req, res, 400, { error: 'Check asset, mint, side, size and cost limit' });
         }
         const v = await runEvaluation({
           assetId: body.assetId, mint: body.mint,
@@ -362,36 +502,23 @@ export function createServer() {
           orderUsd: Number(body.orderUsd) || 0,
           maxSlippageBps: Number(body.maxSlippageBps) || undefined
         });
-        return sendJson(res, 200, v);
+        return sendJson(req, res, 200, v);
       }
 
       if (p === '/api/catalysts') {
         const cat = await getCatalysts();
-        return sendJson(res, 200, cat);
+        return sendJson(req, res, 200, cat);
       }
 
       if (p === '/api/blackbox') {
         const chain = verifyBlackboxChain();
-        return sendJson(res, 200, { ...chain, entries: chain.intact ? blackboxTail(25) : [] });
+        return sendJson(req, res, 200, { ...chain, entries: chain.intact ? blackboxTail(25) : [] });
       }
 
       if (p === '/api/paper-trades' && req.method === 'GET') {
-        const trades = paperList();
-        /* live mark-to-market using the best venue price of each asset */
-        const markets = await buildMarkets();
-        const marked = trades.map(t => {
-          const a = markets.assets.find(x => x.id === t.assetId);
-          const live = a?.issuers?.find(i => i.mint === t.mint)?.priceUsd ?? null;
-          return markPaperTrade(t, live);
-        });
-        const totals = marked.reduce((acc, t) => {
-          if (t.pnlUsd != null) acc.pnlUsd += t.pnlUsd;
-          if (t.edgeUsd != null) acc.edgeUsd += t.edgeUsd;
-          return acc;
-        }, { pnlUsd: 0, edgeUsd: 0 });
-        const complete = marked.length > 0 && marked.every(t => t.edgeUsd != null);
-        return sendJson(res, 200, { trades: marked.reverse(), count: marked.length, totals: { pnlUsd: complete ? Math.round(totals.pnlUsd * 100) / 100 : null, edgeUsd: complete ? Math.round(totals.edgeUsd * 100) / 100 : null, benchmarkUsd: 0 } });
+        return sendJson(req, res, 200, await buildPaperTradesPayload());
       }
+
 
       if (p === '/api/paper-trades' && req.method === 'POST') {
         const body = await readBody(req);
@@ -399,16 +526,16 @@ export function createServer() {
             !(body.orderUsd >= 0.01 && body.orderUsd <= 1e8) ||
             !['BUY','SELL'].includes(body.side ?? 'BUY') ||
             !((body.maxSlippageBps ?? 100) >= 1 && (body.maxSlippageBps ?? 100) <= 1000)) {
-          return sendJson(res, 400, { error: 'Check asset, mint, side, size and cost limit' });
+          return sendJson(req, res, 400, { error: 'Check asset, mint, side, size and cost limit' });
         }
         const orderUsd = Number(body.orderUsd) || 0;
-        if (!(orderUsd > 0)) return sendJson(res, 400, { error: 'orderUsd must be positive' });
+        if (!(orderUsd > 0)) return sendJson(req, res, 400, { error: 'orderUsd must be positive' });
         const input = {assetId:body.assetId, mint:body.mint, orderUsd, side:body.side ?? 'BUY',
           maxSlippageBps:Number(body.maxSlippageBps ?? 100)};
         const ctx = await buildEvalContext(input);
         const v = evaluateTrade(input, ctx);
-        if (!ctx.verifiedMints.some(i => i.mint === body.mint)) return sendJson(res,400,{error:'Unknown mint'});
-        if (body.verdict && body.verdict !== v.verdict) return sendJson(res,409,{error:'Verdict changed. Run the check again.'});
+        if (!ctx.verifiedMints.some(i => i.mint === body.mint)) return sendJson(req, res,400,{error:'Unknown mint'});
+        if (body.verdict && body.verdict !== v.verdict) return sendJson(req, res,409,{error:'Verdict changed. Run the check again.'});
         const hold = v.verdict === 'HOLD_SHORT_VETO';
         const entryPrice = v.poolPrice;
         const trade = paperLog({
@@ -420,12 +547,12 @@ export function createServer() {
           verdict: `PAPER_${trade.side}`, reasons: ['PAPER_TRADE_LOGGED'],
           poolPrice: entryPrice, refPrice: v.refPrice, impactBps: trade.impactBps
         });
-        return sendJson(res, 200, { ok: true, trade });
+        return sendJson(req, res, 200, { ok: true, trade });
       }
 
       if (p.startsWith('/api/wallet/')) {
         const pubkey = decodeURIComponent(p.split('/').pop());
-        if (!isValidPubkey(pubkey)) return sendJson(res, 400, { error: 'invalid Solana address' });
+        if (!isValidPubkey(pubkey)) return sendJson(req, res, 400, { error: 'invalid Solana address' });
         const registry = await getRegistry();
         const knownMints = registry.flatMap(e => e.issuers.map(i => i.mint));
         const out = await getWalletBalances(pubkey, knownMints);
@@ -435,46 +562,48 @@ export function createServer() {
           for (const e of registry) for (const i of e.issuers) mintMap[i.mint] = { symbol: i.symbol, issuer: i.issuer, assetId: e.asset.id };
           for (const t of out.tokens) Object.assign(t, mintMap[t.mint] || {});
         }
-        return sendJson(res, 200, out);
+        return sendJson(req, res, 200, out);
       }
 
       /* ---- Solana Actions / Blinks ---- */
       if (p === '/actions.json') {
-        return sendJson(res, 200, actionsJson(), BLINK_HEADERS);
+        return sendJson(req, res, 200, actionsJson(), BLINK_HEADERS);
       }
 
       if (p === '/api/actions/guard' && ['GET','POST'].includes(req.method)) {
         const q = url.searchParams;
         const asset = assetById(q.get('asset') || 'spacex');
         const usd = Number(q.get('usd') ?? 2500);
-        if (!asset || !(usd >= 0.01 && usd <= 1e8)) return sendJson(res,400,{message:'Invalid asset or size'});
+        if (!asset || !(usd >= 0.01 && usd <= 1e8)) return sendJson(req, res,400,{message:'Invalid asset or size'});
         const chosen = q.get('mint');
         const limit = Number(q.get('limit') ?? 100);
-        if (!(limit >= 1 && limit <= 1000) || (chosen && !isValidPubkey(chosen))) return sendJson(res,400,{message:'Invalid mint or limit'});
-        if (req.method === 'GET') return sendJson(res,200,guardActionGet({asset,usd,chosen,limit}));
+        if (!(limit >= 1 && limit <= 1000) || (chosen && !isValidPubkey(chosen))) return sendJson(req, res,400,{message:'Invalid mint or limit'});
+        if (req.method === 'GET') return sendJson(req, res,200,guardActionGet({asset,usd,chosen,limit}));
         const { account } = await readBody(req);
-        if (!isValidPubkey(account)) return sendJson(res,400,{message:'Invalid mainnet address'});
+        if (!isValidPubkey(account)) return sendJson(req, res,400,{message:'Invalid mainnet address'});
         const market = (await buildMarkets()).assets.find(a => a.id === asset.id);
         const mint = chosen || market.bestVenue?.mint || market.issuers[0]?.mint;
-        if (!mint) return sendJson(res,400,{message:'No registered Solana mint'});
+        if (!mint) return sendJson(req, res,400,{message:'No registered Solana mint'});
         const verdict = await runEvaluation({assetId:asset.id,mint,side:'BUY',orderUsd:usd,maxSlippageBps:limit});
-        return sendJson(res,200,guardActionPost({verdict,mint,assetLabel:asset.symbol}));
+        return sendJson(req, res,200,guardActionPost({verdict,mint,assetLabel:asset.symbol}));
       }
 
       if (p.startsWith('/api/')) {
-        return sendJson(res, 404, { error: 'unknown endpoint' });
+        return sendJson(req, res, 404, { error: 'unknown endpoint' });
       }
 
       /* static + proxy-subpath support: /holdshort-sol/... also serves the app */
-      serveStatic(res, p.replace(/^\/holdshort-sol(?=\/|$)/, '') || '/');
+      url.pathname = p.replace(/^\/holdshort-sol(?=\/|$)/, '') || '/';
+      serveStatic(req, res, url);
     } catch (e) {
-      sendJson(res, e instanceof URIError || e.code === 'ERR_INVALID_URL' ? 400 : 500, { error: 'Request failed' });
+      sendJson(req, res, e instanceof URIError || e.code === 'ERR_INVALID_URL' ? 400 : 500, { error: 'Request failed' });
     }
   });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const server = createServer();
+  startWarmer();
   const port = getEnv().port;
   server.listen(port, '127.0.0.1', () => {
     console.log(`[holdshort-solana] flight deck online on http://localhost:${port} (CoinGecko tier: ${cg.tier()})`);
