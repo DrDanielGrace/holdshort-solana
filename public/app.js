@@ -60,6 +60,21 @@ const state = {
   wallet: null
 };
 
+
+/* ---------------- light/dark theme ---------------- */
+function themeIsLight() { return document.documentElement.dataset.theme === 'light'; }
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('hss_theme', t);
+  $('themeBtn').textContent = t === 'light' ? 'Dark mode' : 'Light mode';
+  drawChart();
+}
+(function initTheme() {
+  const q = new URLSearchParams(location.search).get('theme');
+  const t = q === 'light' || q === 'dark' ? q : (localStorage.getItem('hss_theme') || 'dark');
+  document.documentElement.dataset.theme = t;
+})();
+
 /* ---------------- RAAS audio ---------------- */
 function speak(text) {
   if (!state.audio || !window.speechSynthesis) return;
@@ -73,6 +88,8 @@ $('audioBtn').onclick = () => {
   $('audioBtn').classList.toggle('active', state.audio);
   if (state.audio) speak('Hold short advisory system active');
 };
+$('themeBtn').textContent = themeIsLight() ? 'Dark mode' : 'Light mode';
+$('themeBtn').onclick = () => applyTheme(themeIsLight() ? 'dark' : 'light');
 
 /* ---------------- watchlist ---------------- */
 function renderWatchlist() {
@@ -140,6 +157,16 @@ function drawChart() {
   const dpr = fitCanvas(chart);
   const W = chart.width, H = chart.height;
   const candles = state.deep?.ohlcv;
+  const light = themeIsLight();
+  const PAL = light ? {
+    grid: 'rgba(148,163,184,.35)', axis: '#475569', up: '#059669', dn: '#DC2626',
+    volUp: 'rgba(5,150,105,.35)', volDn: 'rgba(220,38,38,.35)', cross: 'rgba(15,23,42,.35)',
+    ttBg: 'rgba(255,255,255,.97)', ttEdge: '#CBD5E1', ttText: '#0F172A', lastBg: '#FFFFFF', lastFg: '#0F172A'
+  } : {
+    grid: 'rgba(29,47,79,.5)', axis: '#91a7c4', up: '#25d8a1', dn: '#ff6278',
+    volUp: 'rgba(16,185,129,.35)', volDn: 'rgba(239,68,68,.35)', cross: 'rgba(215,227,244,.35)',
+    ttBg: 'rgba(6,10,18,.96)', ttEdge: '#1D2F4F', ttText: '#D7E3F4', lastBg: '#06111b', lastFg: '#06111b'
+  };
   cctx.clearRect(0, 0, W, H);
   if (!candles || !candles.length) return;
 
@@ -157,10 +184,10 @@ function drawChart() {
   const bw = Math.max(1.5 * dpr, plotW / candles.length * 0.55);
 
   /* grid lines */
-  cctx.strokeStyle = 'rgba(29,47,79,.5)';
+  cctx.strokeStyle = PAL.grid;
   cctx.lineWidth = dpr * 0.5;
   cctx.font = `${10.5 * dpr}px ui-monospace,monospace`;
-  cctx.fillStyle = '#91a7c4';
+  cctx.fillStyle = PAL.axis;
   cctx.textAlign = 'left';
   for (let g = 0; g <= 4; g++) {
     const p = lo + span * g / 4;
@@ -173,7 +200,7 @@ function drawChart() {
   for (let i = 0; i < candles.length; i++) {
     const c = candles[i];
     const up = c.close >= c.open;
-    cctx.fillStyle = up ? 'rgba(16,185,129,.35)' : 'rgba(239,68,68,.35)';
+    cctx.fillStyle = up ? PAL.volUp : PAL.volDn;
     const vh = (c.volume || 0) / maxVol * volH;
     cctx.fillRect(x(i) - bw / 2, padT + priceH + 6 * dpr + (volH - vh), bw, vh);
   }
@@ -182,7 +209,7 @@ function drawChart() {
   for (let i = 0; i < candles.length; i++) {
     const c = candles[i];
     const up = c.close >= c.open;
-    const col = up ? '#25d8a1' : '#ff6278';
+    const col = up ? PAL.up : PAL.dn;
     cctx.strokeStyle = col; cctx.fillStyle = col;
     cctx.lineWidth = Math.max(1, dpr * 0.8);
     cctx.beginPath(); cctx.moveTo(x(i), y(c.high)); cctx.lineTo(x(i), y(c.low)); cctx.stroke();
@@ -194,15 +221,15 @@ function drawChart() {
   const last = candles.at(-1);
   const lastY = y(last.close);
   cctx.setLineDash([3*dpr,4*dpr]);
-  cctx.fillStyle = cctx.strokeStyle = last.close >= last.open ? '#25d8a1' : '#ff7587';
+  cctx.fillStyle = cctx.strokeStyle = last.close >= last.open ? PAL.up : PAL.dn;
   cctx.beginPath(); cctx.moveTo(padL,lastY); cctx.lineTo(W-padR,lastY); cctx.stroke();
   cctx.setLineDash([]);
   cctx.fillRect(W-padR,lastY-9*dpr,padR,18*dpr);
-  cctx.fillStyle='#06111b';
+  cctx.fillStyle=PAL.lastFg;
   cctx.fillText(fmtUsd(last.close),W-padR+6*dpr,lastY+4*dpr);
 
   /* time axis (every 12h) */
-  cctx.fillStyle = '#91a7c4';
+  cctx.fillStyle = PAL.axis;
   cctx.textAlign = 'center';
   for (let i = 0; i < candles.length; i += Math.max(1, Math.ceil(candles.length / (plotW/dpr > 450 ? 5 : 3)))) {
     const d = new Date(candles[i].ts * 1000);
@@ -213,7 +240,7 @@ function drawChart() {
   if (hoverIdx != null && hoverIdx >= 0 && hoverIdx < candles.length) {
     const c = candles[hoverIdx];
     const xx = x(hoverIdx);
-    cctx.strokeStyle = 'rgba(215,227,244,.35)';
+    cctx.strokeStyle = PAL.cross;
     cctx.setLineDash([3 * dpr, 3 * dpr]);
     cctx.beginPath(); cctx.moveTo(xx, padT); cctx.lineTo(xx, padT + priceH + volH + 6 * dpr); cctx.moveTo(padL,y(c.close)); cctx.lineTo(W-padR,y(c.close)); cctx.stroke();
     cctx.setLineDash([]);
@@ -230,11 +257,11 @@ function drawChart() {
     if (tx + tw > W - padR) tx = xx - tw - 10 * dpr;
     tx = Math.max(0,tx);
     chart.setAttribute('aria-label',lines.join(' '));
-    cctx.fillStyle = 'rgba(6,10,18,.96)';
-    cctx.strokeStyle = '#1D2F4F';
+    cctx.fillStyle = PAL.ttBg;
+    cctx.strokeStyle = PAL.ttEdge;
     cctx.lineWidth = dpr;
     cctx.beginPath(); cctx.roundRect(tx, padT + 8 * dpr, tw, th, 6 * dpr); cctx.fill(); cctx.stroke();
-    cctx.fillStyle = '#D7E3F4';
+    cctx.fillStyle = PAL.ttText;
     cctx.textAlign = 'left';
     cctx.font = `${10 * dpr}px ui-monospace,monospace`;
     lines.forEach((l, k) => cctx.fillText(l, tx + 8 * dpr, padT + 8 * dpr + (k * 14 + 14) * dpr));
@@ -490,14 +517,21 @@ function renderVerdict(v) {
     speak('Hold short. Trade vetoed.');
   }
 
+  const shortLabel = code => code.replace(/^(VETO|WARN|PASS|INFO)_/, '').replaceAll('_', ' ');
+  const metricOf = r => {
+    /* first crisp clause of the detail, trimmed for the mini-card */
+    const d = String(r.detail || '');
+    const first = d.split(/[.;]/)[0];
+    return first.length > 52 ? first.slice(0, 50) + '…' : first;
+  };
   $('rulesList').innerHTML = v.reasons.map(r => {
     const kind = r.code.startsWith('VETO') ? 'veto' : r.code.startsWith('WARN') ? 'warn' : r.code.startsWith('PASS') ? 'pass' : 'info';
-    const icon = kind === 'veto' ? '✕' : kind === 'warn' ? '!' : kind === 'pass' ? '✓' : 'i';
-    return `<div class="rule-row">
-      <span class="rule-ico ${kind}">${icon}</span>
-      <div class="rule-body">
-        <div class="rule-name">${esc(r.code.replaceAll('_',' '))}</div>
-        <div class="rule-detail">${esc(r.detail)}</div>
+    const badge = kind === 'veto' ? 'VETO' : kind === 'warn' ? 'WARN' : kind === 'pass' ? 'PASS' : 'INFO';
+    return `<div class="rule-row" title="${esc(r.detail)}">
+      <span class="rule-badge ${kind}">${badge}</span>
+      <div class="rule-body" style="min-width:0">
+        <div class="rule-mini-label">${esc(shortLabel(r.code))}</div>
+        <div class="rule-mini-metric num">${esc(metricOf(r))}</div>
       </div>
     </div>`;
   }).join('');
