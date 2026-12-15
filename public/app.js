@@ -521,7 +521,7 @@ function renderVerdict(v) {
   const metricOf = r => {
     /* first crisp clause of the detail, trimmed for the mini-card */
     const d = String(r.detail || '');
-    const first = d.split(/[.;]/)[0];
+    const first = d.split(/\.\s|;/)[0].replace(/\.$/, '');
     return first.length > 52 ? first.slice(0, 50) + '…' : first;
   };
   $('rulesList').innerHTML = v.reasons.map(r => {
