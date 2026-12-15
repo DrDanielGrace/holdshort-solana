@@ -1,4 +1,4 @@
-/* HoldShort-SOL, Midnight Flight Deck client logic.
+/* HoldShort Solana, Midnight Flight Deck client logic.
  * All fetches use relative ./api paths so the app works identically at
  * http://localhost:8094/ and under a proxied /holdshort-sol/ subpath. */
 

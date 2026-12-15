@@ -1,5 +1,5 @@
 /*
- * index.mjs - HoldShort-SOL HTTP server. Pure node built-ins.
+ * index.mjs - HoldShort Solana HTTP server. Pure node built-ins.
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -477,6 +477,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const server = createServer();
   const port = getEnv().port;
   server.listen(port, '127.0.0.1', () => {
-    console.log(`[holdshort-sol] flight deck online on http://localhost:${port} (CoinGecko tier: ${cg.tier()})`);
+    console.log(`[holdshort-solana] flight deck online on http://localhost:${port} (CoinGecko tier: ${cg.tier()})`);
   });
 }

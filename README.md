@@ -1,4 +1,4 @@
-# HoldShort-SOL
+# HoldShort Solana (HSS)
 
 Pre-trade safety arbiter for aerospace tokenized stocks on Solana.
 
@@ -6,7 +6,7 @@ Pre-trade safety arbiter for aerospace tokenized stocks on Solana.
 **Daniel Ayobamidele Grace (Creative Grace). MIT license. Zero external dependencies.**
 
 - **Live demo:** https://hackathon.creativegrace.tech/holdshort-sol/
-- **Repo:** https://github.com/DrDanielGrace/holdshort-sol
+- **Repo:** https://github.com/DrDanielGrace/holdshort-solana
 
 ## The problem
 
@@ -24,7 +24,7 @@ DEXes. Three real hazards cost traders money every day:
 
 ## What it does
 
-HoldShort-SOL pins every asset to its verified Solana SPL mint from CoinGecko,
+HoldShort Solana pins every asset to its verified Solana SPL mint from CoinGecko,
 compares every live issuer and DEX pool side by side, and runs a deterministic
 6-rule pre-trade safety arbiter before any execution:
 

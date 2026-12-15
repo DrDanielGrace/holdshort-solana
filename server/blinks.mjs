@@ -31,7 +31,7 @@ export function guardActionGet({ asset, usd, chosen, limit }) {
     + '&limit=' + limit + (chosen ? '&mint=' + chosen : '');
   return {
     type:'action', icon:getEnv().publicBaseUrl + '/icon.svg',
-    title:`HoldShort-SOL · ${asset.symbol} buy check`,
+    title:`HoldShort Solana · ${asset.symbol} buy check`,
     description:`Check ${chosen || 'the leading priced mint by reserve'} at a ${limit} bps cost limit. Read only. Data by CoinGecko API.`,
     label:'Check $' + usd,
     links: {
