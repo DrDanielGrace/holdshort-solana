@@ -1,0 +1,13 @@
+{
+  "name": "holdshort-sol",
+  "version": "1.0.0",
+  "description": "Aerospace Tokenized-Stock Flight Deck & Pre-Trade Safety Arbiter on Solana",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20.20" },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  }
+}

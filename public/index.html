@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HoldShort-SOL — Aerospace Tokenized-Stock Flight Deck</title>
+<link rel="stylesheet" href="./styles.css">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+</head>
+<body>
+
+<header>
+  <div class="brand"><img src="./icon.svg" width="32" alt="">HoldShort<span class="sol"> / SOL</span> <span class="strap">Aerospace trading desk</span></div>
+  <span class="chip live">SOLANA MAINNET</span>
+  <a class="cg-badge" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Data by CoinGecko API</a>
+  <div class="spacer"></div>
+  <button class="hd-btn" id="audioBtn" title="Speak verdicts">Audio off</button>
+  <button class="hd-btn" id="walletBtn">◈ Connect Wallet</button>
+</header>
+
+<div class="trap-banner" id="trapBanner">
+  <div class="alerts" id="alerts"><span class="trap-alert">scanning live cross-issuer spreads…</span></div>
+  <div class="presets">
+    <button class="preset safe" id="presetSafe">Safe clip · $2.5K</button>
+    <button class="preset" id="presetStress">Pool stress · $150K</button>
+    <button class="preset" id="presetFake">BAONK · Spoof test</button>
+    <button class="preset" id="presetDepeg">RKLBon · Depeg</button>
+  </div>
+</div>
+
+<main class="workspace">
+  <!-- LEFT RAIL: watchlist -->
+  <div class="card rail">
+    <h3>Watchlist <span class="tag" id="tierTag"></span></h3>
+    <div id="watchlist"><div class="skeleton" style="height:300px"></div></div>
+  </div>
+
+  <!-- CENTER: asset flight display -->
+  <div class="flight">
+    <div class="card">
+      <h3><span id="chartTitle">Asset Flight Display</span> <span class="tag" id="chartSrc"></span></h3>
+      <div id="quote"></div>
+      <div class="chart-wrap">
+        <canvas id="chart" tabindex="0" aria-label="Hourly prices and volume. Use left and right arrows for candle values."></canvas>
+        <div class="chart-empty" id="chartEmpty" style="display:none"></div>
+      </div>
+      <div class="chart-meta" id="chartMeta"></div>
+    </div>
+    <div class="card">
+      <h3>Solana issuers <span class="tag">Select a mint to check</span></h3>
+      <div class="issuer-grid" id="issuerGrid"><div class="skeleton" style="height:120px"></div></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: hold-short arbiter -->
+  <div class="card ticket" id="ticket">
+    <h3>Pre-trade check <span class="tag">06 rules · paper only</span></h3>
+    <div id="route"></div>
+    <div class="pfd-banner pfd-idle" id="pfdBanner" role="status">STANDBY — CONFIGURE ORDER<div class="pfd-sub" id="pfdSub"></div></div>
+
+    <div class="ctl-label">Side</div>
+    <div class="ctl-row">
+      <button class="chipbtn sel" id="sideBuy">BUY</button>
+      <button class="chipbtn" id="sideSell" class="sell">SELL</button>
+    </div>
+
+    <div class="ctl-label">Order size (USD)</div>
+    <div class="ctl-row">
+      <button class="chipbtn usd" data-usd="500">$500</button>
+      <button class="chipbtn usd sel" data-usd="2500">$2,500</button>
+      <button class="chipbtn usd" data-usd="5000">$5,000</button>
+      <button class="chipbtn usd" data-usd="25000">$25,000</button>
+      <button class="chipbtn usd" data-usd="100000">$100,000</button>
+      <input class="custom-input" aria-label="Custom order in dollars" id="customUsd" placeholder="custom $" inputmode="decimal">
+    </div>
+
+    <div class="ctl-label">Cost limit · 100 bps = 1%</div>
+    <div class="ctl-row">
+      <button class="chipbtn slip" data-bps="50">50 bps</button>
+      <button class="chipbtn slip sel" data-bps="100">100 bps</button>
+      <button class="chipbtn slip" data-bps="200">200 bps</button>
+    </div>
+
+    <button class="exec-btn primary" id="runEval">Run Hold-Short check →</button>
+
+    <div id="metrics"></div>
+
+    <button class="exec-btn ghost" id="logPaper" disabled>Log paper trade</button>
+    <button class="exec-btn ghost" id="openJupiter" disabled>Review on Jupiter ↗</button>
+    <button class="exec-btn ghost" id="copyBlink">Copy buy Blink</button>
+    <div class="rules-list" id="rulesList"></div>
+    <div class="footnote">Costs use a balanced pool estimate and assumed fees. A check is not a quote or financial advice. Decisions are public.</div>
+  </div>
+</main>
+
+<section class="deck">
+  <div class="card">
+    <h3>Live Aviation &amp; Space Catalysts <span class="tag">FAA + Launch Library 2</span></h3>
+    <div id="catalysts"><div class="skeleton" style="height:90px"></div></div>
+  </div>
+  <div class="card" id="paper">
+    <h3>Paper vs Do-Nothing <span class="tag" id="ptTotals"></span></h3>
+    <div id="paperTrades"><div class="skeleton" style="height:90px"></div></div>
+  </div>
+  <div class="card">
+    <h3>SHA-256 Black Box <span class="chain-badge ok" id="chainBadge">…</span></h3>
+    <div class="bb-head" id="bbHead">—</div>
+    <div class="bb-list" id="bbList"></div>
+    <div class="prov" id="provenance"></div>
+  </div>
+</section>
+
+<div class="wallet-panel" id="walletPanel">
+  <h4>Wallet — Solana Mainnet</h4>
+  <div id="walletBody">
+    <div style="font-size:11px;color:var(--dim2);line-height:1.6">
+      Connect <b>Phantom</b> or <b>Solflare</b> to see live SOL / USDC / aerospace RWA balances,
+      or inspect any live mainnet address below.
+    </div>
+    <input class="wallet-input" id="inspectAddr" placeholder="paste any Solana address to inspect…">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="hd-btn" id="inspectBtn">Inspect Live Mainnet Address</button>
+      <button class="sample-link" id="sampleAddr">Try a sample address</button>
+    </div>
+    <div id="walletOut" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<nav><a href="#chartTitle">Market</a><a href="#ticket">Check</a><a href="#watchlist">Watchlist</a><a href="#paper">Journal</a></nav>
+<footer>
+  <span>HOLDSHORT-SOL · MIT · deterministic pre-trade safety for Solana long-tail RWAs</span>
+  <a class="cg-badge" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Data by CoinGecko API</a>
+  <span id="ftClock"></span>
+</footer>
+
+<script src="./app.js" type="module"></script>
+</body>
+</html>

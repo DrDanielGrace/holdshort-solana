@@ -1,0 +1,23 @@
+[Unit]
+Description=HoldShort-SOL public paper trading desk
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=holdshort-sol
+Group=holdshort-sol
+WorkingDirectory=/opt/holdshort-sol
+ExecStart=/usr/bin/node server/index.mjs
+Environment=PORT=8094
+Environment=PUBLIC_BASE_URL=https://hackathon.creativegrace.tech/holdshort-sol
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/holdshort-sol/data
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
