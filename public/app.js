@@ -145,10 +145,10 @@ const cctx = chart.getContext('2d');
 let hoverIdx = null;
 
 function fitCanvas(c) {
-  const r = c.getBoundingClientRect();
+  const box = c.parentElement || c;
   const dpr = window.devicePixelRatio || 1;
-  const w = Math.max(200, Math.round(r.width * dpr));
-  const h = Math.max(100, Math.round(r.height * dpr));
+  const w = Math.max(200, Math.round(box.clientWidth * dpr));
+  const h = Math.max(100, Math.round(box.clientHeight * dpr));
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   return dpr;
 }
@@ -159,7 +159,7 @@ function drawChart() {
   const candles = state.deep?.ohlcv;
   const light = themeIsLight();
   const PAL = light ? {
-    grid: 'rgba(148,163,184,.35)', axis: '#475569', up: '#059669', dn: '#DC2626',
+    grid: 'rgba(148,163,184,.4)', axis: '#334155', up: '#047857', dn: '#B91C1C',
     volUp: 'rgba(5,150,105,.35)', volDn: 'rgba(220,38,38,.35)', cross: 'rgba(15,23,42,.35)',
     ttBg: 'rgba(255,255,255,.97)', ttEdge: '#CBD5E1', ttText: '#0F172A', lastBg: '#FFFFFF', lastFg: '#0F172A'
   } : {
@@ -483,11 +483,10 @@ async function runEvaluation() {
     if (revision !== token) return;
     state.verdict = v;
     setTimeout(() => {
-      if (state.verdict === v) {
-        reset();
-        setPfd('idle','Check expired','Run again for current market conditions.');
+      if (state.verdict === v && !document.hidden) {
+        evaluate();
       }
-    }, 60000);
+    }, 90000);
     renderVerdict(v);
     refreshBlackbox();
   } catch {

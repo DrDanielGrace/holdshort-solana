@@ -9,11 +9,11 @@
   --sans:-apple-system,'Inter','Segoe UI',system-ui,sans-serif;
 }
 [data-theme="light"]{
-  --bg:#EEF2F7; --panel:#FFFFFF; --panel2:#F8FAFC; --edge:#D8E0EC; --edge2:#C3D0E2;
-  --emerald:#059669; --amber:#B45309; --crimson:#DC2626; --cyan:#0284C7;
-  --text:#0F172A; --dim:#64748B; --dim2:#475569;
+  --bg:#EEF2F7; --panel:#FFFFFF; --panel2:#F8FAFC; --edge:#CBD5E1; --edge2:#94A3B8;
+  --emerald:#047857; --amber:#92400E; --crimson:#B91C1C; --cyan:#0369A1;
+  --text:#0F172A; --dim:#475569; --dim2:#334155;
   --inset:#FFFFFF; --raised:#F1F5F9; --bright:#0F172A; --cardhead:#0F172A;
-  --hdr1:#FFFFFF; --hdr2:#F1F5F9; --symbg:#E2E8F0; --gridline:rgba(148,163,184,.35);
+  --hdr1:#FFFFFF; --hdr2:#F1F5F9; --symbg:#E2E8F0; --gridline:rgba(100,116,139,.25);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -359,8 +359,9 @@ nav{display:none}
 
 /* ---------- flight card fills row; chart fills wrap, disciplined minimum ---------- */
 .flight .card{height:100%;display:flex;flex-direction:column}
-.flight .chart-wrap{flex:1;min-height:360px}
-#chart,.chart-empty{height:100%;min-height:360px;touch-action:pan-y}
+.flight .chart-wrap{position:relative;flex:1;min-height:420px;overflow:hidden}
+#chart{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+.chart-empty{position:absolute;inset:0;height:100%;display:flex;align-items:center;justify-content:center}
 
 /* ---------- compact rules mini-grid ---------- */
 .rules-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
@@ -402,3 +403,44 @@ nav{display:none}
 }
 
 [data-theme="light"] .no-pool,[data-theme="light"] .no-pool-pill{background:#F1F5F9;color:#334155;border-color:#CBD5E1}
+
+/* High-contrast Light Mode readability fixes */
+[data-theme="light"] .trap-banner{background:#FFFBEB;border-bottom:1px solid #FDE68A}
+[data-theme="light"] .trap-alert{color:#92400E;font-weight:600}
+[data-theme="light"] .trap-alert.critical{color:#991B1B}
+[data-theme="light"] .chip.live{background:#ECFDF5;color:#047857;border-color:#6EE7B7}
+[data-theme="light"] .cg-badge{background:#ECFDF5;color:#047857;border-color:#6EE7B7}
+[data-theme="light"] .preset{background:#FFFFFF;color:#0F172A;border-color:#94A3B8;font-weight:600}
+[data-theme="light"] .preset:hover{background:#FEF3C7;border-color:#D97706;color:#78350F}
+[data-theme="light"] .preset.safe{background:#ECFDF5;color:#047857;border-color:#34D399}
+[data-theme="light"] .preset.safe:hover{background:#D1FAE5;border-color:#059669}
+[data-theme="light"] .evidence-note{background:#F1F5F9;color:#334155;border:1px solid #CBD5E1}
+[data-theme="light"] .pt-total{background:#F1F5F9;color:#0F172A;border:1px solid #CBD5E1}
+[data-theme="light"] .cat-item,[data-theme="light"] .pt-table td,[data-theme="light"] .kv,[data-theme="light"] .w-row{border-bottom-color:#E2E8F0}
+[data-theme="light"] .prov,[data-theme="light"] .audit-line{border-top-color:#CBD5E1}
+[data-theme="light"] .cat-kind.launch{background:#E0F2FE;color:#0369A1;font-weight:700}
+[data-theme="light"] .cat-kind.ground_stop,[data-theme="light"] .cat-kind.ground_delay,[data-theme="light"] .cat-kind.airport_closure{background:#FEF3C7;color:#92400E;font-weight:700}
+[data-theme="light"] .wl-spread{background:#FEF3C7;color:#92400E;border-color:#F59E0B}
+[data-theme="light"] .wl-spread.cool{background:#ECFDF5;color:#047857;border-color:#34D399}
+[data-theme="light"] .paper-pill{background:#ECFDF5;color:#047857;border-color:#34D399}
+[data-theme="light"] .chipbtn{background:#F8FAFC;color:#0F172A;border-color:#CBD5E1}
+[data-theme="light"] .chipbtn.active{background:#ECFDF5;color:#047857;border-color:#059669;font-weight:700}
+[data-theme="light"] .exec-btn{background:#F8FAFC;color:#0F172A;border-color:#94A3B8}
+[data-theme="light"] .exec-btn.ghost{color:#334155;border-color:#CBD5E1}
+[data-theme="light"] .exec-btn:hover{border-color:#0369A1;color:#0369A1}
+[data-theme="light"] .rule-row,[data-theme="light"] .rule-mini{background:#F8FAFC;border-color:#CBD5E1;color:#0F172A}
+[data-theme="light"] .bb-item{background:#F8FAFC;border-color:#E2E8F0;color:#0F172A}
+[data-theme="light"] .pfd.clear,[data-theme="light"] .pfd.cleared{background:#ECFDF5;border-color:#10B981;color:#065F46}
+[data-theme="light"] .pfd.caution{background:#FFFBEB;border-color:#D97706;color:#78350F}
+[data-theme="light"] .pfd.veto{background:#FEF2F2;border-color:#DC2626;color:#991B1B}
+[data-theme="light"] .pfd.idle{background:#F1F5F9;border-color:#CBD5E1;color:#334155}
+[data-theme="light"] .issuer-card{background:#FFFFFF;border-color:#CBD5E1}
+[data-theme="light"] .issuer-card.selected{background:#F0F9FF;border-color:#0284C7}
+[data-theme="light"] .audit-line .reg{color:#92400E;font-weight:600}
+[data-theme="light"] .audit-line .ok{color:#047857;font-weight:600}
+[data-theme="light"] .hd-btn{background:#FFFFFF;color:#0F172A;border-color:#94A3B8}
+[data-theme="light"] .hd-btn:hover{background:#F1F5F9;border-color:#0369A1}
+[data-theme="light"] footer{color:#475569}
+@media(max-width:700px){
+  .flight .chart-wrap{min-height:240px;height:240px;flex:none}
+}
